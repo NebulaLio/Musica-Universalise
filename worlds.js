@@ -14,6 +14,10 @@
   const $ = (selector, scope = document) => scope.querySelector(selector);
   const $$ = (selector, scope = document) => [...scope.querySelectorAll(selector)];
 
+  // Graft the verified recording catalogue onto the universe's own data,
+  // so every planet ships with something a visitor can actually listen to.
+  if (window.CosmosAudio) window.CosmosAudio.attach(ERAS, 'art');
+
   const ROMAN = ['I', 'II', 'III'];
   const BRANCH_PALETTES = {
     medieval: ['#c8b5ff', '#ffd18f', '#91dcff'],
@@ -665,6 +669,9 @@
       }
 
       if (modernSetMode) modernSetMode(branchIndex);
+      if (window.CosmosAudio && CosmosAudio.mounted) {
+        CosmosAudio.setTrack(branchIndex, { accent: palette[branchIndex] });
+      }
     };
 
     branchButtons.forEach((button) => {
@@ -693,8 +700,10 @@
 
     selectBranch(0, false);
 
+    // Playback is owned by the shared Cosmos player once it is mounted;
+    // the legacy hook below only remains as a no-script fallback.
     const playButton = $('[data-world-play]', worldStage);
-    if (playButton) {
+    if (playButton && !window.CosmosAudio) {
       if (!audio.supported) {
         playButton.disabled = true;
         const status = $('[data-audio-status]', worldStage);
@@ -754,6 +763,23 @@
     const template = WORLD_TEMPLATES[era.id];
     worldStage.innerHTML = template(era);
     bindWorld(era, index);
+
+    // The sound cabin: real recording when the catalogue has one, a live
+    // procedural sketch when it does not, always with its own visualiser.
+    if (window.CosmosAudio) {
+      CosmosAudio.mount({
+        root: worldView,
+        stage: worldStage,
+        tracks: era.tracks,
+        universe: 'art',
+        planet: era.id,
+        index: 0,
+        accent: BRANCH_PALETTES[era.id][0],
+        secondary: era.accent,
+        style: 'art'
+      });
+    }
+
     updateNavigation(index);
 
     document.title = `${era.name} · 音樂宇宙`;
@@ -826,6 +852,7 @@
     worldOpen = false;
     pendingWorld = null;
     stopWorldAudio();
+    if (window.CosmosAudio) CosmosAudio.unmount();
     activeTrack = null;
     if (activeSceneCleanup) {
       activeSceneCleanup();
@@ -870,6 +897,7 @@
 
     pendingWorld = normalized;
     stopWorldAudio();
+    if (window.CosmosAudio) CosmosAudio.unmount();
     if (activeSceneCleanup) {
       activeSceneCleanup();
       activeSceneCleanup = null;

@@ -50,12 +50,13 @@
     '準備進入宇宙'
   ];
 
-  function startLoader(link, href) {
+  function startLoader(link, href, options = {}) {
     if (document.querySelector('.universe-loader')) return;
 
     const targetFile = href.split('/').pop().split('#')[0];
     const target = TARGETS[targetFile] || {};
     const current = TARGETS[CURRENT_FILE] || {};
+    const exit = Boolean(options.exit);
     const title = link.dataset.universeTitle || target.title || '另一個宇宙';
     const subtitle = link.dataset.universeSub || target.subtitle || 'INTERSTELLAR TRANSFER';
     const code = link.dataset.universeCode || target.code || 'UNIVERSE';
@@ -70,7 +71,7 @@
     loader.tabIndex = -1;
     loader.setAttribute('role', 'status');
     loader.setAttribute('aria-live', 'polite');
-    loader.setAttribute('aria-label', `正在前往${title}`);
+    loader.setAttribute('aria-label', `正在${exit ? '離開宇宙，返回' : '前往'}${title}`);
     loader.style.setProperty('--loader-accent', accent);
     loader.style.setProperty('--loader-accent-rgb', accentRgb);
     loader.innerHTML = `
@@ -116,6 +117,14 @@
     loader.querySelector('[data-loader-to]').textContent = to;
     loader.querySelector('[data-loader-ghost]').textContent = number;
 
+    if (exit) {
+      const heading = loader.querySelector('.universe-loader__title');
+      if (heading && heading.firstChild) heading.firstChild.textContent = '正在返回';
+      const footer = loader.querySelector('.universe-loader__footer span:last-child');
+      if (footer) footer.textContent = 'RETURNING TO THE NEXUS';
+      loader.dataset.exit = 'true';
+    }
+
     [...document.body.children].forEach((child) => {
       if (child !== loader) child.inert = true;
     });
@@ -128,7 +137,7 @@
     const fill = loader.querySelector('[data-loader-bar]');
     const percent = loader.querySelector('[data-loader-percent]');
     const status = loader.querySelector('[data-loader-status]');
-    const duration = reduceMotion ? 680 : 2400;
+    const duration = reduceMotion ? 340 : (exit ? 900 : 2400);
     const started = performance.now();
     let stage = 0;
     let navigated = false;
@@ -136,7 +145,7 @@
     const go = () => {
       if (navigated) return;
       navigated = true;
-      window.location.href = href;
+      window.location.href = exit ? `${href}${href.includes('?') ? '&' : '?'}fast=1` : href;
     };
 
     const frame = (now) => {
@@ -154,14 +163,63 @@
       if (raw < 1) {
         requestAnimationFrame(frame);
       } else {
-        status.textContent = '引力鎖定 · 準備進入';
-        window.setTimeout(go, reduceMotion ? 80 : 320);
+        status.textContent = exit ? '引力釋放 · 返回樞紐' : '引力鎖定 · 準備進入';
+        window.setTimeout(go, reduceMotion ? 60 : (exit ? 140 : 320));
       }
     };
 
     requestAnimationFrame(frame);
     window.setTimeout(go, duration + 1400);
   }
+
+  /* ------------------------------------------------------------
+     Leaving a universe
+     ------------------------------------------------------------ */
+
+  const NEXUS_HREF = 'index.html';
+
+  function overlayOpen() {
+    return Boolean(
+      document.querySelector('.world.is-open') ||
+      document.querySelector('.era-view.is-open') ||
+      document.body.classList.contains('is-world') ||
+      document.body.classList.contains('is-pop-world') ||
+      document.body.classList.contains('is-media-world') ||
+      document.body.classList.contains('is-detail')
+    );
+  }
+
+  function exitToNexus() {
+    if (CURRENT_FILE === 'index.html') return;
+    if (document.querySelector('.universe-loader')) return;
+
+    const link = document.querySelector('[data-nexus-exit]');
+    if (link) {
+      startLoader(link, NEXUS_HREF, { exit: true });
+      return;
+    }
+    window.location.href = NEXUS_HREF;
+  }
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || event.defaultPrevented || event.repeat) return;
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (document.querySelector('.universe-loader')) return;
+    // A planet room handles Escape itself; a second press returns home.
+    if (overlayOpen()) return;
+    exitToNexus();
+  });
+
+  // Browsers may restore this page from the back/forward cache with the
+  // loader still attached; make sure the exit route stays usable.
+  window.addEventListener('pageshow', () => {
+    const stale = document.querySelector('.universe-loader');
+    if (!stale) return;
+    stale.remove();
+    document.documentElement.classList.remove('is-universe-loading');
+    document.body.removeAttribute('aria-busy');
+    [...document.body.children].forEach((child) => { child.inert = false; });
+  });
 
   document.addEventListener('click', (event) => {
     const link = event.target.closest('[data-universe-link]');
@@ -178,6 +236,8 @@
     }
 
     event.preventDefault();
-    startLoader(link, href);
+    startLoader(link, href, {
+      exit: link.hasAttribute('data-nexus-exit') || targetFile === 'index.html'
+    });
   });
 })();

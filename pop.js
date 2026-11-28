@@ -437,6 +437,8 @@
      02. Utilities & geometry
      ---------------------------------------------------------- */
 
+  if (window.CosmosAudio) window.CosmosAudio.attach(GENRES, 'pop');
+
   const TAU = Math.PI * 2;
   const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -1360,6 +1362,10 @@
         loreBox.classList.add('is-swapping');
         window.setTimeout(() => loreBox.classList.remove('is-swapping'), 140);
       }
+
+      if (window.CosmosAudio && CosmosAudio.mounted) {
+        CosmosAudio.setTrack(branchIndex, { accent: genre.accent });
+      }
     };
 
     branchButtons.forEach((button) => {
@@ -1385,7 +1391,7 @@
     selectBranch(0, false);
 
     const playButton = $('[data-world-play]', worldStage);
-    if (playButton) {
+    if (playButton && !window.CosmosAudio) {
       if (!popAudio.supported) {
         playButton.disabled = true;
         const status = $('[data-audio-status]', worldStage);
@@ -1420,6 +1426,21 @@
     worldView.style.setProperty('--origin-x', worldView.style.getPropertyValue('--origin-x') || '50vw');
     worldStage.innerHTML = worldTemplate(genre);
     bindWorld(genre);
+
+    if (window.CosmosAudio) {
+      CosmosAudio.mount({
+        root: worldView,
+        stage: worldStage,
+        tracks: genre.tracks,
+        universe: 'pop',
+        planet: genre.id,
+        index: 0,
+        accent: genre.accent,
+        secondary: '#ffd18a',
+        style: 'pop'
+      });
+    }
+
     updateNav(index);
     worldView.scrollTop = 0;
     document.title = `${genre.name} · 流行宇宙`;
@@ -1485,6 +1506,7 @@
     worldOpen = false;
     pendingWorld = null;
     stopWorldAudio();
+    if (window.CosmosAudio) CosmosAudio.unmount();
     activeTrack = null;
     window.clearTimeout(switchingTimer);
     worldView.classList.remove('is-open');
@@ -1520,6 +1542,7 @@
     }
     pendingWorld = normalized;
     stopWorldAudio();
+    if (window.CosmosAudio) CosmosAudio.unmount();
     window.clearTimeout(switchingTimer);
     worldStage.classList.add('is-switching');
     switchingTimer = window.setTimeout(() => {

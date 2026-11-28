@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="worlds.css">
   <link rel="stylesheet" href="universe-nav.css">
+  <link rel="stylesheet" href="cosmos-player.css">
 </head>
 <body class="is-intro">
   <div class="scene" aria-hidden="true">
@@ -55,6 +56,20 @@
       </button>
     </div>
   </header>
+
+  <a class="nexus-return" href="index.html" data-universe-link
+     data-universe-title="星際樞紐" data-universe-sub="SPATIAL NEXUS · 三座宇宙的交會核心"
+     data-universe-code="NEXUS" data-universe-number="IV"
+     data-universe-from="001" data-universe-to="004"
+     data-universe-accent="#7fe3d2" data-universe-accent-rgb="127, 227, 210"
+     data-nexus-exit aria-label="退出宇宙 I，返回主宇宙 Spatial Nexus">
+    <span class="nexus-return__arrow" aria-hidden="true">←</span>
+    <span class="nexus-return__copy">
+      <small>RETURN TO NEXUS</small>
+      <b>返回主宇宙</b>
+    </span>
+    <kbd aria-hidden="true">ESC</kbd>
+  </a>
 
   <div class="intro" id="intro">
     <div class="intro__inner">
@@ -202,10 +217,18 @@
     <div class="world__grain" aria-hidden="true"></div>
     <div class="world-shell">
       <header class="world-top">
-        <button class="world-back" id="worldBack" type="button">
-          <span class="world-back__arrow" aria-hidden="true">←</span>
-          <span>返回星圖</span>
-        </button>
+        <div class="world-top__lead">
+          <button class="world-back" id="worldBack" type="button">
+            <span class="world-back__arrow" aria-hidden="true">←</span>
+            <span>返回星圖</span>
+          </button>
+          <a class="world-home" href="index.html" data-universe-link data-nexus-exit
+             data-universe-title="星際樞紐" data-universe-sub="SPATIAL NEXUS · 三座宇宙的交會核心"
+             data-universe-code="NEXUS" data-universe-number="IV"
+             data-universe-from="001" data-universe-to="004"
+             data-universe-accent="#7fe3d2" data-universe-accent-rgb="127, 227, 210"
+             aria-label="返回主宇宙 Spatial Nexus">主宇宙 ↗</a>
+        </div>
         <p class="world-index"><span>WORLD</span> <b id="worldIndex">01</b> <em>/ 07</em></p>
         <p class="world-en" id="worldEn">MEDIEVAL</p>
       </header>
@@ -232,6 +255,8 @@
     <div class="noscript">這座星系需要 JavaScript 才能旋轉。請開啟 JavaScript 後重新載入。</div>
   </noscript>
 
+  <script src="audio/manifest.js"></script>
+  <script src="cosmos-player.js"></script>
   <script src="app.js"></script>
   <script src="worlds.js"></script>
   <script src="universe-nav.js"></script>

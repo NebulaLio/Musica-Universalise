@@ -437,6 +437,8 @@
      02. Utilities & geometry
      ---------------------------------------------------------- */
 
+  if (window.CosmosAudio) window.CosmosAudio.attach(MEDIA, 'media');
+
   const TAU = Math.PI * 2;
   const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -1319,6 +1321,10 @@
         loreBox.classList.add('is-swapping');
         window.setTimeout(() => loreBox.classList.remove('is-swapping'), 140);
       }
+
+      if (window.CosmosAudio && CosmosAudio.mounted) {
+        CosmosAudio.setTrack(branchIndex, { accent: media.accent });
+      }
     };
 
     branchButtons.forEach((button) => {
@@ -1344,7 +1350,7 @@
     selectBranch(0, false);
 
     const playButton = $('[data-world-play]', worldStage);
-    if (playButton) {
+    if (playButton && !window.CosmosAudio) {
       if (!mediaAudio.supported) {
         playButton.disabled = true;
         const status = $('[data-audio-status]', worldStage);
@@ -1378,6 +1384,21 @@
     worldEn.textContent = media.en;
     worldStage.innerHTML = worldTemplate(media);
     bindWorld(media);
+
+    if (window.CosmosAudio) {
+      CosmosAudio.mount({
+        root: worldView,
+        stage: worldStage,
+        tracks: media.tracks,
+        universe: 'media',
+        planet: media.id,
+        index: 0,
+        accent: media.accent,
+        secondary: '#a6c8ff',
+        style: 'media'
+      });
+    }
+
     updateNav(index);
     worldView.scrollTop = 0;
     document.title = `${media.name} · 媒介宇宙`;
@@ -1443,6 +1464,7 @@
     worldOpen = false;
     pendingWorld = null;
     stopWorldAudio();
+    if (window.CosmosAudio) CosmosAudio.unmount();
     activeTrack = null;
     window.clearTimeout(switchingTimer);
     worldView.classList.remove('is-open');
@@ -1478,6 +1500,7 @@
     }
     pendingWorld = normalized;
     stopWorldAudio();
+    if (window.CosmosAudio) CosmosAudio.unmount();
     window.clearTimeout(switchingTimer);
     worldStage.classList.add('is-switching');
     switchingTimer = window.setTimeout(() => {

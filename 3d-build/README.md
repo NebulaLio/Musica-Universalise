@@ -1,7 +1,7 @@
 # Spatial Nexus · 光影／材質／粒子改進說明
 
 這個目錄是 `index.html` 所用的 Three.js 三維入口（Spatial Nexus）的原始碼與建置設定。
-本次改進保留了原本的介面、導航、音訊與互動邏輯，重新打造了整個光場與物質表現。
+介面、導航、音訊與互動邏輯保持原樣；本輪工作集中在 **GPU 佔用** 與 **回到主宇宙的動線**。
 
 ## 建置
 
@@ -13,6 +13,12 @@ pnpm build      # 產出 ../nexus.bundle.js
 
 `src/nexus.js` 是入口，會被 esbuild 打包成單一 IIFE bundle，`index.html` 直接載入 `nexus.bundle.js`。
 
+> 這台機器沒有全域 npm／pnpm，且沙箱封鎖了 profile 的 pnpm store，
+> 因此 `_tools/fetch-deps.js` 會直接抓取 `three` 與 `@esbuild/win32-x64` 的
+> tarball 到 `.tools/`，再用 `.tools/esbuild.exe` 建置：
+> `node _tools/fetch-deps.js` 然後
+> `.tools\esbuild.exe src/nexus.js --bundle --minify --format=iife --target=es2020 --outfile=../nexus.bundle.js`
+
 ## 原始碼結構
 
 | 檔案 | 內容 |
@@ -23,55 +29,61 @@ pnpm build      # 產出 ../nexus.bundle.js
 | `src/lib/particles.js` | 星空、前景微塵、吸積盤塵埃、爆炸火花池 |
 | `src/lib/lattice.js` | 解體晶格板塊（可選）與軌道碎片 |
 
-## 一、光源與陰影
+## 一、GPU 佔用：從「滿載」到「有預算」
 
-* **單一太陽方向**：所有程序化行星、環、大氣層、晶體都共用同一個 `SUN_DIR`，與真正的
-  `DirectionalLight` 同步，避免「打光」與「材質」各說各話。
-* **暖色主光 + 冷色補光 + 半球光 + 環境光**：主光負責明暗交界與高光，冷色背光勾勒輪廓，
-  低强度環境光讓夜面不至於全黑。
-* **PMREM 程序化環境貼圖**：以 Canvas 繪製的漸層銀河環境經 `PMREMGenerator` 轉成環境反射，
-  金色金屬、晶體與碎片的反射因此有了來源，不必載入任何外部 HDR。
-* **真正的軟陰影**：VSM shadow map（2048²、`blurSamples` 12、`normalBias`），
-  使用 `PCFSoftShadowMap` 已於 Three r187 移除，因此改用 VSM。
-* **解析式行星／環互遮**：
-  * 行星表面以射線與環平面求交，算出 **環在行星上的陰影**；
-  * 環面以射線與球體求交，算出 **行星在環上的本影／半影**；
-  * 兩者共用同一份 `ringDensity()`，所見的環帶與陰影永遠一致。
-* **大氣層**：背面球殼 + 菲涅爾 rim + 向陽散射，讓明暗交界處出現暖色前向散射。
-* **自適應品質**：啟動時先 `renderer.compile()` 預編譯所有材質，再開始計算 FPS；
-  連續 4 個視窗低於 30 FPS 才降級，避免把著色器編譯時間誤判為效能不足。
+原本每一幀要付的代價，換算下來大約是十幾個全螢幕 pass，加上每像素二十次左右的
+simplex noise；在 4K 螢幕上就是 GPU 一直貼著 100%。逐項處理如下：
 
-## 二、星球材質
+| 項目 | 之前 | 現在 | 說明 |
+| --- | --- | --- | --- |
+| 星雲背景 | 全螢幕 shader，每幀 4×fBm + ridged | **開場烘焙一次**成 equirect 貼圖，之後只做一次取樣 | 最大的一筆。改為 `createBackground()` + `bakeNebula()`，烘焙在載入畫面時完成，並加上 dither 抗色階 |
+| 景深 | `BokehPass`（全解析度、含深度預處理） | 移除 | 對這個構圖幾乎沒有貢獻，卻是次貴的 pass |
+| 殘影 | `AfterimagePass`（額外一張全螢幕緩衝） | 移除 | 與 final pass 的 warp 拖影重複 |
+| 泛光 | `UnrealBloomPass` 全解析度 | **半解析度** | mip chain 成本降為 1/4，視覺上無差異 |
+| 陰影 | VSM 2048²、blurSamples 12、每幀更新 | 1024²、blurSamples 6、**隔幀更新** | 場景在兩幀之間幾乎沒動 |
+| MSAA | 4× | 2×（手機 0） | 搭配半解析度泛光已足夠 |
+| 解析度 | DPR 上限 1.8 | 上限 1.5 + **動態 render scale** | 見下 |
+| 背景霧 | 兩張全螢幕 additive sprite | 併入星雲烘焙 | 少兩次滿版填色 |
+| 行星 | 112×72 球、4 次 fBm | 80×48 球、風暴外的 spiral 以分支跳過 | 省下最高頻的那次 fBm |
+| 環 | 256 段 | 180 段 | |
+| 每幀配置 | 每節點 `new Vector3()` × 5、每節點新建 Bézier curve | 全部改為預配置 scratch 物件 | 消除 GC 抖動 |
 
-* **氣態巨行星**（核心）：緯向帶狀流 + 域扭曲 + 細條紋 + 大風暴 + 夜面閃電，
-  加上環陰影、大氣 rim、暖色日面與深藍夜面。
-* **珍珠黑膠行星**（流行宇宙）：緯向溝槽、薄膜虹彩、強鏡面高光，
-  外圈雙層環系統。
-* **訊號晶體**（媒介宇宙）：20 面 icosahedron 的平面法線、逐面隨機色差、
-  內部裂紋自發光、菲涅爾邊緣與脈動核心光暈；外層保留線框籠。
-* **金色工藝品**（藝術音樂）：anisotropic + clearcoat + iridescence 的
-  `MeshPhysicalMaterial`，配合環境反射。
-* 遠近行星的光照、霧、色調與主光方向完全一致。
+### 自適應品質（`quality` + `stepQuality`）
 
-## 三、粒子效果
+啟動時先量測螢幕更新率（24 個 rAF 樣本取中位數），再換算出目標間隔：
 
-* **星空**：兩層族群（球殼場星 + 銀河帶），亮星有十字繞射與各自閃爍頻率。
-* **前景微塵**：低速漂移、視差、隨音訊呼吸。
-* **吸積盤**：克卜勒式差動旋轉、徑向顏色漸層、爆炸時逕向外推。
-* **爆炸火花池**：固定容量 `SparkSystem`，CPU 更新速度／重力／阻力，
-  自訂 shader 的軟光點，核心引爆與 warp 都會噴發。
-* **衝擊波**：三層薄環 + 白閃 sprite，搭配後製 shock ripple。
-* 所有粒子都做 DPR 修正、加性混合、`depthWrite: false`。
+* 60 Hz → 每幀繪製；
+* 120 Hz → 每 2 幀（實測 60 fps）；
+* 144 Hz → 每 2 幀（72 fps，貼齊 vblank）；
+* 240 Hz → 每 4 幀。
 
-## 四、後製
+接著 `updateAdaptiveQuality()` 用平滑後的 frame time 控制三根槓桿，優先降
+`renderScale`（0.68–1.0，最便宜也最好還原），其次降泛光，最後關陰影；
+有餘裕時再一階一階升回去。所以「維持 60 幀」不是靠一次性降級，而是靠持續的
+預算控制。HUD 右下角會顯示實際的 render scale。
 
-RenderPass →（Bokeh）→ UnrealBloom →（Afterimage）→ Final（徑向色差、震動漣漪、
-warp 徑向拖影、暗角、film grain、輕微 scanline）→ OutputPass。
-Composer 使用 MSAA render target；`ACESFilmicToneMapping` + sRGB 輸出。
+`?quality=low|high` 可手動覆寫；偵測到 SwiftShader／llvmpipe 等軟體算繪時會自動
+切到 `low` profile 並把更新率鎖在 30 fps。
 
-## 五、效能與偵錯
+### 其他
 
-* `quality` 物件集中管理 DPR、粒子數、陰影、MSAA、行星細分。
-* `?debug=1` 會把 `scene / camera / renderer / corePlanet / state / quality`
-  等掛到 `window.NEXUS_DEBUG`，方便在 Console 檢查材質與光源。
-* 建議以 `pnpm build` 重新產出 bundle 後再測試；`src/` 的改動不會自動進入 `nexus.bundle.js`。
+* 分頁隱藏或視窗失焦時 `state.paused` 會真正停止算圖（並補回時鐘，避免回來時 dt 爆走）。
+* 陰影、粒子、DPR 都跟着 `renderScale` 一起縮放。
+* `?debug=1` 會掛上 `window.NEXUS_DEBUG`，其中 `state.stats` 是**重置前**的
+  當幀 draw call／三角形數，`state.frameMsSmooth` 是平滑後幀時間，可以直接拿來驗收。
+
+## 二、回到主宇宙
+
+* `?fast=1`：從宇宙頁按「返回主宇宙」時由 `universe-nav.js` 附帶，`nexus.js` 讀到就
+  跳過開場序章、直接進場（`FAST_RETURN`）。
+* 三座宇宙頁都有固定於左下角的 `返回主宇宙 / RETURN TO NEXUS`，並支援 `ESC`：
+  第一次 `ESC` 關閉星球房間，第二次 `ESC` 返回樞紐。
+* 返回時走的是與「前往宇宙」同一套轉場載入畫面（`startLoader(..., { exit: true })`），
+  只是文案換成「正在返回」。
+
+## 三、光源與材質（沿用）
+
+* 單一太陽方向 `SUN_DIR` 同時驅動 `DirectionalLight` 與所有程序化材質。
+* 暖色主光 + 冷色背光 + 半球光 + 環境光；PMREM 程序化環境貼圖（無外部 HDR）。
+* 解析式行星／環互遮、大氣層菲涅爾 rim、夜面閃電。
+* 行星家族：氣態巨行星、珍珠黑膠、訊號晶體、金色工藝品。

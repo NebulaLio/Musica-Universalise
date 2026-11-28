@@ -1,9 +1,7 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
@@ -180,7 +178,19 @@ const state = {
   fpsTime: 0,
   qualityLevel: 0,
   softwareRenderer: false,
-  lowFpsWindows: 0
+  lowFpsWindows: 0,
+  // Adaptive-resolution controller
+  renderScale: 1,
+  frameMs: 16.7,
+  frameMsSmooth: 16.7,
+  interval: 1000 / 60,
+  refreshRate: 60,
+  qualityTier: 3,
+  lastScaleChange: 0,
+  shadowTick: 0,
+  lastRenderAt: 0,
+  paused: false,
+  stats: { calls: 0, triangles: 0 }
 };
 
 const nodes = [];
@@ -199,8 +209,6 @@ let keyLight;
 let shockwaves = [];
 let shockGroup;
 let orbitFrame;
-let bokehPass;
-let afterimagePass;
 let bloomPass;
 let finalPass;
 let outputPass;
@@ -211,26 +219,89 @@ let starfield;
 let motes;
 let accretion;
 let sparks;
+let nebulaTarget;
+let bakeScene;
+let bakeCamera;
+let bakeMesh;
 let lastFrameTime = performance.now();
 
+/* ------------------------------------------------------------
+   Quality budget
+   ------------------------------------------------------------
+   The old pipeline rendered a full-screen fBm nebula every frame,
+   plus full-resolution bokeh, bloom and an afterimage buffer at up
+   to 1.8× DPR. On a 4K panel that is a dozen full-screen passes and
+   roughly twenty simplex-noise evaluations per pixel, which pins the
+   GPU at 100% for a scene that is mostly black.
+
+   The budget below keeps the art direction but spends it where it
+   can be seen: the nebula is baked once, bloom runs at half
+   resolution, and the render scale adapts to hold 60 fps.
+   ---------------------------------------------------------- */
+const qs = new URLSearchParams(location.search);
+const forcedQuality = (qs.get('quality') || '').toLowerCase();
+// Returning from a universe reloads the page; skip the overture so the way
+// home feels like a step back rather than a full reload.
+const FAST_RETURN = qs.get('fast') === '1';
+const SOFTWARE_HINTS = /swiftshader|llvmpipe|software|basic render/i;
+
 const quality = {
-  dpr: Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.35 : 1.8),
-  bokeh: !IS_MOBILE && !REDUCED,
-  afterimage: !IS_MOBILE && !REDUCED,
-  stars: IS_MOBILE ? 1900 : 4400,
-  motes: IS_MOBILE ? 320 : 650,
-  dust: IS_MOBILE ? 800 : 1800,
-  shards: IS_MOBILE ? 34 : 72,
-  shadows: !IS_MOBILE,
-  msaa: IS_MOBILE ? 2 : 4,
+  dprCap: IS_MOBILE ? 1.25 : 1.5,
+  dpr: Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.25 : 1.5),
+  renderScale: 1,
+  stars: IS_MOBILE ? 1700 : 4200,
+  motes: IS_MOBILE ? 260 : 540,
+  dust: IS_MOBILE ? 620 : 1500,
+  shards: IS_MOBILE ? 30 : 60,
+  shadows: !IS_MOBILE && !REDUCED,
+  shadowMap: IS_MOBILE ? 512 : 1024,
+  shadowBlur: IS_MOBILE ? 3 : 6,
+  msaa: IS_MOBILE ? 0 : 2,
+  bloomScale: 0.5,
+  bloomStrength: 0.5,
+  nebulaWidth: IS_MOBILE ? 1024 : 1536,
+  // Runtime floor/ceiling for the adaptive resolution controller.
+  minScale: IS_MOBILE ? 0.62 : 0.68,
+  maxScale: 1,
 };
 
-const bgUniforms = {
-  uTime: { value: 0 },
-  uPointer: { value: new THREE.Vector2() },
-  uAudio: { value: 0 },
-  uSunDir: { value: SUN_DIR.clone() }
-};
+if (forcedQuality === 'low' || forcedQuality === 'eco') {
+  Object.assign(quality, {
+    dpr: 1,
+    dprCap: 1,
+    renderScale: 0.75,
+    stars: 1200,
+    motes: 220,
+    dust: 600,
+    shards: 24,
+    shadows: false,
+    msaa: 0,
+    bloomScale: 0.4,
+    bloomStrength: 0.34,
+    nebulaWidth: 768,
+    minScale: 0.55,
+    maxScale: 0.85
+  });
+} else if (forcedQuality === 'high') {
+  Object.assign(quality, {
+    dpr: Math.min(window.devicePixelRatio || 1, 2),
+    dprCap: 2,
+    stars: 5200,
+    motes: 760,
+    dust: 2000,
+    shards: 80,
+    shadows: true,
+    shadowMap: 2048,
+    shadowBlur: 8,
+    msaa: 4,
+    bloomScale: 0.55,
+    nebulaWidth: 2048,
+    minScale: 0.85
+  });
+}
+
+quality.shadowsAvailable = quality.shadows;
+state.renderScale = quality.renderScale;
 
 const finalUniforms = {
   tDiffuse: { value: null },
@@ -391,13 +462,16 @@ function createRenderer() {
     powerPreference: 'high-performance',
     stencil: false
   });
-  renderer.setPixelRatio(quality.dpr);
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(quality.dpr * quality.renderScale);
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
   renderer.shadowMap.enabled = quality.shadows;
   renderer.shadowMap.type = THREE.VSMShadowMap;
+  // The shadow map is refreshed every other frame instead of every frame.
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
   renderer.info.autoReset = false;
 
   scene = new THREE.Scene();
@@ -420,7 +494,7 @@ function createRenderer() {
   keyLight.position.copy(SUN_DIR).multiplyScalar(22);
   keyLight.castShadow = quality.shadows;
   if (quality.shadows) {
-    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.mapSize.set(quality.shadowMap, quality.shadowMap);
     const cam = keyLight.shadow.camera;
     cam.left = -8.5;
     cam.right = 8.5;
@@ -428,10 +502,10 @@ function createRenderer() {
     cam.bottom = -8.5;
     cam.near = 2;
     cam.far = 48;
-    keyLight.shadow.bias = -0.0002;
-    keyLight.shadow.normalBias = 0.02;
-    keyLight.shadow.radius = 4;
-    keyLight.shadow.blurSamples = 12;
+    keyLight.shadow.bias = -0.0004;
+    keyLight.shadow.normalBias = 0.03;
+    keyLight.shadow.radius = 3;
+    keyLight.shadow.blurSamples = quality.shadowBlur;
   }
   scene.add(keyLight);
   scene.add(keyLight.target);
@@ -471,31 +545,53 @@ function createRenderer() {
    ---------------------------------------------------------- */
 
 function createBackground() {
-  const material = new THREE.ShaderMaterial({
-    uniforms: bgUniforms,
-    side: THREE.BackSide,
+  /* The nebula is baked once into an equirectangular texture during the
+     loading sequence. Rendering four fBm fields and a ridged field per
+     pixel, every frame, at full resolution was by far the most expensive
+     thing in the scene; a single texture fetch looks identical and is
+     effectively free. The sky still moves: the dome drifts a fraction of
+     a degree per second, which is what the eye reads as parallax while
+     orbiting. */
+  const width = Math.min(2048, Math.max(512, quality.nebulaWidth));
+  const height = Math.round(width / 2);
+
+  nebulaTarget = new THREE.WebGLRenderTarget(width, height, {
+    depthBuffer: false,
+    stencilBuffer: false,
+    generateMipmaps: false,
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    type: THREE.UnsignedByteType
+  });
+  nebulaTarget.texture.colorSpace = THREE.LinearSRGBColorSpace;
+
+  const bakeMaterial = new THREE.ShaderMaterial({
+    depthTest: false,
     depthWrite: false,
-    fog: false,
+    uniforms: {
+      uSunDir: { value: SUN_DIR.clone() }
+    },
     vertexShader: `
-      varying vec3 vDir;
+      varying vec2 vUv;
       void main() {
-        vDir = normalize(position);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vUv = uv;
+        gl_Position = vec4(position.xy, 0.0, 1.0);
       }
     `,
     fragmentShader: `
       ${NOISE_GLSL}
-      uniform float uTime;
-      uniform vec2 uPointer;
       uniform vec3 uSunDir;
-      varying vec3 vDir;
+      varying vec2 vUv;
       void main() {
-        vec3 d = normalize(vDir);
-        vec3 drift = vec3(uPointer.x * 0.045, uTime * 0.0032, uPointer.y * 0.045);
-        float n = fbm3(d * 2.0 + drift);
-        float g = fbm3(d * 4.4 + vec3(19.0, -uTime * 0.006, 7.0));
+        // Equirectangular direction: u wraps longitude, v runs south to north.
+        float lon = (vUv.x - 0.5) * 6.28318530718;
+        float lat = (vUv.y - 0.5) * 3.14159265359;
+        vec3 d = normalize(vec3(cos(lat) * cos(lon), sin(lat), cos(lat) * sin(lon)));
+
+        float n = fbm3(d * 2.0);
+        float g = fbm3(d * 4.4 + vec3(19.0, 0.0, 7.0));
         float h = fbm3(d * 1.35 + vec3(3.0, 8.0, -4.0));
-        float dust = ridged(d * 3.1 + vec3(uTime * 0.002));
+        float dust = ridged(d * 3.1);
 
         vec3 base = vec3(0.004, 0.007, 0.012);
         vec3 teal = vec3(0.012, 0.058, 0.068);
@@ -507,31 +603,69 @@ function createBackground() {
         col = mix(col, gold, smoothstep(0.36, 0.92, h) * 0.18);
         col *= 0.82 + dust * 0.28;
 
-        // Warm galactic core glow in the direction of the sun.
         float sun = max(dot(d, normalize(uSunDir)), 0.0);
         col += vec3(0.26, 0.15, 0.07) * pow(sun, 22.0) * 1.1;
         col += vec3(0.05, 0.11, 0.12) * pow(sun, 4.0) * 0.09;
 
+        // Two soft haze lobes, previously separate full-screen sprites.
+        col += vec3(0.007, 0.030, 0.027) * pow(max(0.0, dot(d, normalize(vec3(-0.24, 0.08, -0.96)))), 9.0);
+        col += vec3(0.030, 0.008, 0.021) * pow(max(0.0, dot(d, normalize(vec3(0.42, -0.22, -0.88)))), 11.0);
+
         float edge = smoothstep(1.02, 0.1, length(d.xy));
         col *= 0.7 + edge * 0.3;
-        gl_FragColor = vec4(col, 1.0);
+
+        // Dither kills the 8-bit banding a baked gradient would otherwise show.
+        float n1 = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+        col += (n1 - 0.5) / 255.0;
+
+        gl_FragColor = vec4(max(col, vec3(0.0)), 1.0);
       }
     `
   });
 
-  const background = new THREE.Mesh(new THREE.SphereGeometry(70, 40, 24), material);
+  bakeScene = new THREE.Scene();
+  bakeCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  bakeMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bakeMaterial);
+  bakeMesh.frustumCulled = false;
+  bakeScene.add(bakeMesh);
+
+  const material = new THREE.MeshBasicMaterial({
+    map: nebulaTarget.texture,
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    toneMapped: false
+  });
+
+  const background = new THREE.Mesh(new THREE.SphereGeometry(70, 48, 28), material);
   background.frustumCulled = false;
   background.renderOrder = -10;
+  background.userData.kind = 'sky';
   scene.add(background);
 
-  const hazeNear = makeSprite(0x7fe3d2, 0.03, 28);
-  hazeNear.position.set(-3.5, 1.2, -19);
-  scene.add(hazeNear);
-  const hazeFar = makeSprite(0xff9fd6, 0.02, 34);
-  hazeFar.position.set(6.5, -3.5, -26);
-  scene.add(hazeFar);
+  state.sky = background;
+}
 
-  // (the nebula itself carries the distant light reference)
+function bakeNebula() {
+  if (!nebulaTarget || !bakeScene || !renderer) return;
+  const previousTarget = renderer.getRenderTarget();
+  const previousTone = renderer.toneMapping;
+  const previousXr = renderer.xr.enabled;
+  renderer.xr.enabled = false;
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.setRenderTarget(nebulaTarget);
+  renderer.clear(true, false, false);
+  renderer.render(bakeScene, bakeCamera);
+  renderer.setRenderTarget(previousTarget);
+  renderer.toneMapping = previousTone;
+  renderer.xr.enabled = previousXr;
+
+  // The bake quad is only needed once.
+  bakeMesh.geometry.dispose();
+  bakeMesh.material.dispose();
+  bakeScene.remove(bakeMesh);
+  bakeScene = null;
+  bakeMesh = null;
 }
 
 /* ------------------------------------------------------------
@@ -1049,7 +1183,8 @@ const FinalShader = {
 
 function createPost() {
   composer = new EffectComposer(renderer);
-  if (renderer.capabilities.isWebGL2 && quality.msaa > 1) {
+  composer.setPixelRatio(quality.dpr * state.renderScale);
+  if (renderer.capabilities.isWebGL2 && quality.msaa > 0) {
     composer.renderTarget1.samples = quality.msaa;
     composer.renderTarget2.samples = quality.msaa;
   }
@@ -1057,23 +1192,19 @@ function createPost() {
   const renderPass = new RenderPass(scene, camera);
   composer.addPass(renderPass);
 
-  if (quality.bokeh) {
-    bokehPass = new BokehPass(scene, camera, {
-      focus: state.distance,
-      aperture: 0.000018,
-      maxblur: 0.0009
-    });
-    composer.addPass(bokehPass);
-  }
-
-  bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.52, 0.55, 1.75);
+  /* Bloom at half resolution: the pass is a five-level mip chain, so
+     halving its working resolution removes three quarters of its cost
+     and is invisible on a soft additive glow. */
+  bloomPass = new UnrealBloomPass(
+    new THREE.Vector2(
+      Math.max(320, Math.round(window.innerWidth * quality.bloomScale)),
+      Math.max(180, Math.round(window.innerHeight * quality.bloomScale))
+    ),
+    quality.bloomStrength,
+    0.6,
+    1.62
+  );
   composer.addPass(bloomPass);
-
-  if (quality.afterimage) {
-    afterimagePass = new AfterimagePass(0.36);
-    afterimagePass.uniforms.damp.value = 0.36;
-    composer.addPass(afterimagePass);
-  }
 
   finalPass = new ShaderPass(FinalShader);
   finalPass.uniforms.uResolution.value.set(window.innerWidth, window.innerHeight);
@@ -1507,6 +1638,9 @@ function warpToNode(node) {
    Cursor
    ---------------------------------------------------------- */
 
+let cursorTrails = null;
+const CURSOR_TRAIL_OFFSETS = [0.16, 0.09, 0.045];
+
 function updateCursor(dt) {
   if (!document.body.classList.contains('has-cursor')) return;
   const cursor = state.cursor;
@@ -1523,11 +1657,11 @@ function updateCursor(dt) {
   cursor.y = damp(cursor.y, ty, 24, dt);
   dom.cursor.style.transform = `translate3d(${cursor.x}px, ${cursor.y}px, 0)`;
 
-  const trails = dom.cursor.querySelectorAll('.cursor-trail');
-  const offsets = [0.16, 0.09, 0.045];
-  offsets.forEach((factor, index) => {
-    trails[index].style.transform = `translate3d(${(cursor.x * (1 - factor) + cursor.tx * factor)}px, ${(cursor.y * (1 - factor) + cursor.ty * factor)}px, 0) translate(-50%, -50%)`;
-  });
+  if (!cursorTrails) cursorTrails = [...dom.cursor.querySelectorAll('.cursor-trail')];
+  for (let index = 0; index < cursorTrails.length; index += 1) {
+    const factor = CURSOR_TRAIL_OFFSETS[index] ?? 0.04;
+    cursorTrails[index].style.transform = `translate3d(${(cursor.x * (1 - factor) + cursor.tx * factor)}px, ${(cursor.y * (1 - factor) + cursor.ty * factor)}px, 0) translate(-50%, -50%)`;
+  }
 }
 
 function setupInput() {
@@ -1744,6 +1878,27 @@ class AmbientAudio {
    Resize / adaptive quality
    ---------------------------------------------------------- */
 
+function applyRenderScale() {
+  if (!renderer) return;
+  const ratio = quality.dpr * state.renderScale;
+  renderer.setPixelRatio(ratio);
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  if (composer) {
+    composer.setPixelRatio(ratio);
+    composer.setSize(window.innerWidth, window.innerHeight);
+  }
+  if (bloomPass) {
+    bloomPass.setSize(
+      Math.max(320, Math.round(window.innerWidth * quality.bloomScale)),
+      Math.max(180, Math.round(window.innerHeight * quality.bloomScale))
+    );
+  }
+  if (starfield) starfield.uniforms.uDpr.value = ratio;
+  if (motes) motes.uniforms.uDpr.value = ratio;
+  if (accretion) accretion.uniforms.uDpr.value = ratio;
+  if (sparks) sparks.setDpr(ratio);
+}
+
 function onResize() {
   if (!renderer || !camera) return;
   const w = window.innerWidth;
@@ -1751,24 +1906,114 @@ function onResize() {
   camera.aspect = w / h;
   camera.fov = w <= 760 ? 46 : 38;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(quality.dpr);
-  renderer.setSize(w, h);
+  renderer.setPixelRatio(quality.dpr * state.renderScale);
+  renderer.setSize(w, h, false);
   if (composer) {
-    composer.setPixelRatio(quality.dpr);
+    composer.setPixelRatio(quality.dpr * state.renderScale);
     composer.setSize(w, h);
   }
   if (finalPass) finalPass.uniforms.uResolution.value.set(w, h);
-  if (starfield) starfield.uniforms.uDpr.value = quality.dpr;
-  if (motes) motes.uniforms.uDpr.value = quality.dpr;
-  if (accretion) accretion.uniforms.uDpr.value = quality.dpr;
-  if (sparks) sparks.setDpr(quality.dpr);
-  if (bokehPass) bokehPass.uniforms.aspect.value = w / h;
+  applyRenderScale();
   layoutNodesForViewport(w);
+}
+
+/* ------------------------------------------------------------
+   Adaptive resolution
+   ------------------------------------------------------------
+   One controller, three levers: render scale first (cheapest to
+   reverse), then bloom, then shadows. It reacts to the smoothed
+   frame time rather than a raw FPS window, so it settles instead of
+   oscillating, and it never touches geometry after boot.
+   ---------------------------------------------------------- */
+
+function stepQuality(direction) {
+  if (direction < 0) {
+    if (state.renderScale > quality.minScale) {
+      state.renderScale = Math.max(quality.minScale, state.renderScale - 0.08);
+    } else if (state.qualityTier > 1) {
+      state.qualityTier -= 1;
+      if (state.qualityTier === 2 && bloomPass) {
+        bloomPass.strength = quality.bloomStrength * 0.75;
+      } else if (state.qualityTier === 1) {
+        if (bloomPass) bloomPass.enabled = false;
+        if (renderer) {
+          renderer.shadowMap.enabled = false;
+          quality.shadows = false;
+        }
+      }
+    }
+  } else if (state.qualityTier < 3) {
+    state.qualityTier += 1;
+    if (state.qualityTier >= 1 && renderer && quality.shadowsAvailable) renderer.shadowMap.enabled = true;
+    if (state.qualityTier >= 2 && bloomPass) {
+      bloomPass.enabled = true;
+      bloomPass.strength = quality.bloomStrength;
+    }
+  } else if (state.renderScale < quality.maxScale) {
+    state.renderScale = Math.min(quality.maxScale, state.renderScale + 0.04);
+  }
+  state.lastScaleChange = performance.now();
+  applyRenderScale();
+  if (dom.renderInfo) {
+    dom.renderInfo.textContent = state.renderScale < 0.995
+      ? `WEBGL 2 · ${Math.round(state.renderScale * 100)}%`
+      : 'WEBGL 2';
+  }
+}
+
+function updateAdaptiveQuality(now) {
+  if (state.softwareRenderer || forcedQuality) return;
+  if (now - state.lastScaleChange < 900) return;
+
+  const ms = state.frameMsSmooth;
+  if (ms > 19.2) {
+    // Below ~52 fps: give the compositor less work to do.
+    stepQuality(-1);
+  } else if (ms < 13.2 && state.renderScale < quality.maxScale) {
+    // Comfortable headroom: claw resolution back.
+    stepQuality(1);
+  }
+}
+
+/* ------------------------------------------------------------
+   Display refresh detection
+   ------------------------------------------------------------ */
+
+function detectRefreshRate() {
+  return new Promise((resolve) => {
+    const samples = [];
+    let last = performance.now();
+    let count = 0;
+    const tick = (now) => {
+      const delta = now - last;
+      last = now;
+      if (delta > 2 && delta < 60) samples.push(delta);
+      count += 1;
+      if (count < 24) {
+        requestAnimationFrame(tick);
+        return;
+      }
+      samples.sort((a, b) => a - b);
+      const median = samples[Math.floor(samples.length / 2)] || 16.67;
+      resolve(Math.round(1000 / median));
+    };
+    requestAnimationFrame(tick);
+  });
 }
 
 /* ------------------------------------------------------------
    Animation
    ---------------------------------------------------------- */
+
+// Reused every frame: allocating vectors inside the loop produced a steady
+// stream of short-lived objects and the occasional GC hitch.
+const _lookAt = new THREE.Vector3();
+const _curveStart = new THREE.Vector3();
+const _curveMid = new THREE.Vector3();
+const _curveEnd = new THREE.Vector3();
+const _curvePoint = new THREE.Vector3();
+const _projected = new THREE.Vector3();
+const _worldPos = new THREE.Vector3();
 
 function updateCamera(dt) {
   const nowEnterFactor = state.entered ? clamp((state.elapsed - state.enteredAt) / 2.4, 0, 1) : 0;
@@ -1799,8 +2044,8 @@ function updateCamera(dt) {
     y + Math.cos(state.elapsed * 37) * shake,
     z + Math.sin(state.elapsed * 29) * shake * 0.5
   );
-  const look = new THREE.Vector3(pSmooth.x * 0.16, pSmooth.y * 0.09, 0);
-  camera.lookAt(look);
+  _lookAt.set(pSmooth.x * 0.16, pSmooth.y * 0.09, 0);
+  camera.lookAt(_lookAt);
   state.shake = damp(state.shake, 0, 4.5, dt);
 }
 
@@ -1923,20 +2168,27 @@ function updateNodes(dt) {
     }
 
     if (node.line) {
-      const start = new THREE.Vector3(0, 0, 0);
-      const end = group.position.clone();
-      const mid = start.clone().lerp(end, 0.5);
-      mid.y += 0.9 + Math.sin(state.elapsed * 0.4 + group.userData.phase) * 0.12;
-      mid.x += data.kind === 'knot' ? -0.35 : 0.35;
-      const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
-      node.curve = curve;
+      _curveStart.set(0, 0, 0);
+      _curveEnd.copy(group.position);
+      _curveMid.copy(_curveStart).lerp(_curveEnd, 0.5);
+      _curveMid.y += 0.9 + Math.sin(state.elapsed * 0.4 + group.userData.phase) * 0.12;
+      _curveMid.x += data.kind === 'knot' ? -0.35 : 0.35;
+
+      // Mutate a pre-built curve instead of allocating one per node per frame.
+      if (!node.curve) node.curve = new THREE.QuadraticBezierCurve3(_curveStart, _curveMid, _curveEnd);
+      else {
+        node.curve.v0.copy(_curveStart);
+        node.curve.v1.copy(_curveMid);
+        node.curve.v2.copy(_curveEnd);
+      }
+      const curve = node.curve;
       const positions = node.line.geometry.attributes.position.array;
       const count = positions.length / 3;
       for (let i = 0; i < count; i += 1) {
-        const point = curve.getPoint(i / (count - 1));
-        positions[i * 3] = point.x;
-        positions[i * 3 + 1] = point.y;
-        positions[i * 3 + 2] = point.z;
+        curve.getPoint(i / (count - 1), _curvePoint);
+        positions[i * 3] = _curvePoint.x;
+        positions[i * 3 + 1] = _curvePoint.y;
+        positions[i * 3 + 2] = _curvePoint.z;
       }
       node.line.geometry.attributes.position.needsUpdate = true;
       node.lineUniforms.uTime.value = state.elapsed;
@@ -1944,8 +2196,8 @@ function updateNodes(dt) {
 
       node.packets.forEach((packet) => {
         const t = ((state.elapsed * packet.speed + packet.offset) % 1 + 1) % 1;
-        const point = curve.getPoint(t);
-        packet.sprite.position.copy(point);
+        curve.getPoint(t, _curvePoint);
+        packet.sprite.position.copy(_curvePoint);
         const fade = Math.sin(Math.PI * t);
         packet.sprite.material.opacity = 0.2 + fade * 0.75;
         const s = 0.16 + fade * 0.22;
@@ -1955,14 +2207,14 @@ function updateNodes(dt) {
 
     const label = node.label;
     if (label) {
-      const worldPos = group.getWorldPosition(new THREE.Vector3());
-      const projected = worldPos.clone().project(camera);
-      const visible = state.entered && !state.warping && projected.z < 1 && projected.z > -1 &&
-        projected.x > -1.35 && projected.x < 1.35 && projected.y > -1.3 && projected.y < 1.3;
+      group.getWorldPosition(_worldPos);
+      _projected.copy(_worldPos).project(camera);
+      const visible = state.entered && !state.warping && _projected.z < 1 && _projected.z > -1 &&
+        _projected.x > -1.35 && _projected.x < 1.35 && _projected.y > -1.3 && _projected.y < 1.3;
       label.classList.toggle('is-behind', !visible);
       if (visible) {
-        const x = (projected.x * 0.5 + 0.5) * window.innerWidth;
-        const y = (-projected.y * 0.5 + 0.5) * window.innerHeight;
+        const x = (_projected.x * 0.5 + 0.5) * window.innerWidth;
+        const y = (-_projected.y * 0.5 + 0.5) * window.innerHeight;
         const offset = window.innerWidth <= 760 ? 42 : (node.data.id === 'media' ? 58 : 68);
         label.style.left = `${x.toFixed(1)}px`;
         label.style.top = `${(y - offset).toFixed(1)}px`;
@@ -1977,9 +2229,6 @@ function updateParticles(dt) {
   motes.update(state.elapsed, state.audio);
   accretion.update(state.elapsed, state.audio, state.explode);
   sparks.update(dt, state.elapsed);
-  bgUniforms.uTime.value = state.elapsed;
-  bgUniforms.uPointer.value.copy(state.pointerSmooth);
-  bgUniforms.uAudio.value = state.audio;
 }
 
 function updatePost(dt) {
@@ -1991,59 +2240,66 @@ function updatePost(dt) {
   if (finalUniforms.uWarp.value > 0.001 && !state.warping) {
     finalUniforms.uWarp.value = damp(finalUniforms.uWarp.value, 0, 5, dt);
   }
-  if (bokehPass) {
-    const focusObject = state.activeNode
-      ? state.activeNode.group.getWorldPosition(new THREE.Vector3())
-      : new THREE.Vector3(0, 0, 0);
-    const target = focusObject.distanceTo(camera.position);
-    bokehPass.uniforms.focus.value = damp(bokehPass.uniforms.focus.value, target, 2.6, dt);
-  }
 }
 
-function updateUI() {
+function updateUI(dt) {
   const now = performance.now();
   state.frameCount += 1;
   if (now - state.fpsTime > 500) {
     state.fps = Math.round((state.frameCount * 1000) / (now - state.fpsTime));
-    dom.fps.textContent = String(state.fps);
+    if (dom.fps) dom.fps.textContent = String(state.fps);
     state.frameCount = 0;
     state.fpsTime = now;
-
-    if (performance.now() - state.startedAt > 6000) {
-      if (state.fps < 30) state.lowFpsWindows += 1;
-      else state.lowFpsWindows = 0;
-    }
-
-    if (state.lowFpsWindows >= 4 && !state.qualityReduced) {
-      state.qualityReduced = true;
-      if (bokehPass) bokehPass.enabled = false;
-      if (afterimagePass) afterimagePass.enabled = false;
-      if (bloomPass) bloomPass.strength = 0.4;
-      quality.dpr = Math.max(1, quality.dpr - 0.25);
-      renderer.setPixelRatio(quality.dpr);
-      if (composer) composer.setPixelRatio(quality.dpr);
-      if (finalPass) finalPass.uniforms.uResolution.value.set(window.innerWidth, window.innerHeight);
-      dom.renderInfo.textContent = 'WEBGL 2 · ECO';
-    }
   }
-  updateCursor(1 / 60);
+  updateCursor(dt);
 }
 
 function animate() {
   requestAnimationFrame(animate);
-  if (document.hidden) return;
+  if (document.hidden || state.paused) {
+    // Keep the clock honest so returning to the tab does not jump.
+    lastFrameTime = performance.now();
+    return;
+  }
+
   const now = performance.now();
-  const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
+  const delta = now - state.lastRenderAt;
+
+  /* Frame limiter. On a 120/144 Hz panel requestAnimationFrame would draw
+     2.4× as often as the design calls for — pure waste for a scene that is
+     mostly still. The interval comes from the measured refresh rate, so the
+     cadence lands on a real vblank boundary. */
+  if (delta < state.interval * 0.86) return;
+  state.lastRenderAt = now;
+
+  const rawDt = Math.min((now - lastFrameTime) / 1000, 0.05);
   lastFrameTime = now;
-  state.elapsed += dt;
-  state.audio = damp(state.audio, audioEngine ? audioEngine.read() : 0, 5, dt);
-  if (!state.warping) updateCamera(dt);
-  updateCore(dt);
-  updateNodes(dt);
-  updateParticles(dt);
-  updatePost(dt);
-  updateUI();
+  state.frameMs = delta;
+  state.frameMsSmooth += (delta - state.frameMsSmooth) * 0.12;
+  state.elapsed += rawDt;
+  state.audio = damp(state.audio, audioEngine ? audioEngine.read() : 0, 5, rawDt);
+
+  if (!state.warping) updateCamera(rawDt);
+  updateCore(rawDt);
+  updateNodes(rawDt);
+  updateParticles(rawDt);
+  updatePost(rawDt);
+  updateUI(rawDt);
+
+  // Refresh shadows every other frame — the scene barely moves between them.
+  state.shadowTick = (state.shadowTick + 1) % 2;
+  if (quality.shadows && state.shadowTick === 0) renderer.shadowMap.needsUpdate = true;
+
+  // A slow drift keeps the baked sky alive.
+  if (state.sky) state.sky.rotation.y += rawDt * 0.0035;
+
+  updateAdaptiveQuality(now);
+
   composer.render();
+  // Snapshot the frame cost before the counters are recycled; this is what
+  // the HUD and ?debug=1 report, and what a profile should be judged by.
+  const info = renderer.info.render;
+  state.stats = { calls: info.calls, triangles: info.triangles };
   renderer.info.reset();
 }
 
@@ -2064,16 +2320,18 @@ async function boot() {
     const gl = renderer.getContext();
     const debug = gl.getExtension('WEBGL_debug_renderer_info');
     const rendererName = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : '';
-    if (/swiftshader|llvmpipe|software/i.test(String(rendererName))) {
-      quality.bokeh = false;
-      quality.afterimage = false;
+    if (SOFTWARE_HINTS.test(String(rendererName))) {
       quality.dpr = 1;
+      quality.dprCap = 1;
       quality.stars = 900;
-      quality.motes = 320;
-      quality.dust = 700;
-      quality.shards = 28;
+      quality.motes = 260;
+      quality.dust = 600;
+      quality.shards = 24;
       quality.shadows = false;
       quality.msaa = 0;
+      quality.bloomScale = 0.4;
+      quality.nebulaWidth = 640;
+      quality.minScale = 0.5;
       renderer.shadowMap.enabled = false;
       renderer.setPixelRatio(1);
       state.softwareRenderer = true;
@@ -2084,13 +2342,17 @@ async function boot() {
   await frame();
   createBackground();
 
-  starfield = createStarfield({ count: quality.stars, dpr: quality.dpr });
+  setLoad(22, 'BAKING NEBULA FIELD');
+  await frame();
+  bakeNebula();
+
+  starfield = createStarfield({ count: quality.stars, dpr: quality.dpr * state.renderScale });
   scene.add(starfield.group);
-  motes = createMotes({ count: quality.motes, dpr: quality.dpr });
+  motes = createMotes({ count: quality.motes, dpr: quality.dpr * state.renderScale });
   scene.add(motes.points);
-  accretion = createAccretionDust({ count: quality.dust, dpr: quality.dpr });
+  accretion = createAccretionDust({ count: quality.dust, dpr: quality.dpr * state.renderScale });
   scene.add(accretion.group);
-  sparks = new SparkSystem({ max: 520, dpr: quality.dpr });
+  sparks = new SparkSystem({ max: 520, dpr: quality.dpr * state.renderScale });
   scene.add(sparks.points);
 
   setLoad(34, 'MAPPING SIGNAL LATTICE');
@@ -2115,6 +2377,15 @@ async function boot() {
   setupInput();
   setupCursor();
   dom.renderInfo.textContent = renderer.capabilities.isWebGL2 ? 'WEBGL 2' : 'WEBGL 1';
+
+  // Match the render cadence to the panel instead of the raw rAF rate.
+  state.refreshRate = clamp(await detectRefreshRate(), 30, 240);
+  const divisor = state.refreshRate >= 200
+    ? Math.max(1, Math.round(state.refreshRate / 60))
+    : state.refreshRate >= 100 ? 2 : 1;
+  state.interval = 1000 / (state.refreshRate / divisor);
+  if (state.softwareRenderer) state.interval = 1000 / 30;
+
   setLoad(100, 'SPATIAL FIELD STABLE');
   // Compile every material and post pass before the clock starts, so the
   // adaptive quality watchdog never mistakes shader warm-up for a slow GPU.
@@ -2130,14 +2401,40 @@ async function boot() {
   state.startedAt = performance.now();
   state.fpsTime = performance.now();
   lastFrameTime = performance.now();
+  state.lastRenderAt = performance.now();
   dom.enterBtn.disabled = false;
   dom.enterBtn.focus({ preventScroll: true });
   animate();
 
+  if (FAST_RETURN) {
+    // Arrive already inside the nexus.
+    if (dom.intro) {
+      dom.intro.classList.add('is-leaving');
+      dom.intro.setAttribute('aria-hidden', 'true');
+      dom.intro.style.display = 'none';
+    }
+    state.elapsed = 3;
+    enterNexus();
+    state.distance = state.targetDistance;
+    announce('已返回 Spatial Nexus');
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      state.paused = true;
+      if (audioEngine) audioEngine.fadeOut(0.2);
+    } else {
+      state.paused = false;
+      lastFrameTime = performance.now();
+      state.lastRenderAt = performance.now();
+      state.frameMsSmooth = 16.7;
+    }
+  });
+
   if (location.search.includes('debug')) {
     window.NEXUS_DEBUG = {
-      scene, camera, renderer, world, coreGroup, corePlanet, coreShards, state, quality, composer, afterimagePass, bokehPass, finalPass, outputPass,
-      nodes, starfield, motes, accretion, sparks, bloomPass, keyLight, SUN_DIR
+      scene, camera, renderer, world, coreGroup, corePlanet, coreShards, state, quality, composer, finalPass, outputPass,
+      nodes, starfield, motes, accretion, sparks, bloomPass, keyLight, SUN_DIR, nebulaTarget
     };
   }
 }

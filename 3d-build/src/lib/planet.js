@@ -113,11 +113,16 @@ vec4 surfaceGas(vec3 p) {
   c = mix(c, uColorC, smoothstep(0.7, 0.99, abs(b2)) * 0.06);
   c *= 1.0 - smoothstep(0.72, 1.0, abs(p.y)) * 0.22;
 
-  /* Great storm: a slowly churning oval on the day limb. */
+  /* Great storm: a slowly churning oval on the day limb. The spiral is by
+     far the most expensive noise term, so it is only evaluated inside the
+     storm's footprint instead of over the whole planet. */
   vec3 sc = normalize(vec3(0.58, -0.28, 0.76));
   float sd = distance(p, sc);
-  float spiral = fbm3(p * 18.0 - vec3(uTime * 0.02)) * 0.5 + 0.5;
-  float storm = smoothstep(0.3, 0.02, sd) * smoothstep(0.25, 0.75, spiral + fine * 0.4);
+  float storm = 0.0;
+  if (sd < 0.34) {
+    float spiral = fbm3(p * 18.0 - vec3(uTime * 0.02)) * 0.5 + 0.5;
+    storm = smoothstep(0.3, 0.02, sd) * smoothstep(0.25, 0.75, spiral + fine * 0.4);
+  }
   c = mix(c, uColorD, storm * 0.82);
 
   return vec4(c, storm);
@@ -487,7 +492,7 @@ export function createPlanet(config = {}) {
   const group = new THREE.Group();
 
   const material = createPlanetMaterial(config);
-  const geometry = new THREE.SphereGeometry(radius, low ? 56 : 112, low ? 36 : 72);
+  const geometry = new THREE.SphereGeometry(radius, low ? 48 : 80, low ? 30 : 48);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.castShadow = true;
   mesh.receiveShadow = false;
@@ -498,7 +503,7 @@ export function createPlanet(config = {}) {
     const atmoConfig = config.atmosphere || {};
     const atmoMaterial = createAtmosphereMaterial(atmoConfig);
     atmosphere = new THREE.Mesh(
-      new THREE.SphereGeometry(radius * (atmoConfig.scale ?? 1.035), low ? 32 : 64, low ? 20 : 40),
+      new THREE.SphereGeometry(radius * (atmoConfig.scale ?? 1.035), low ? 32 : 56, low ? 20 : 32),
       atmoMaterial
     );
     atmosphere.renderOrder = 3;
@@ -512,7 +517,7 @@ export function createPlanet(config = {}) {
       ...ringConfig,
       planetRadius: radius
     });
-    const ringGeometry = new THREE.RingGeometry(ringConfig.inner, ringConfig.outer, low ? 160 : 256, 4);
+    const ringGeometry = new THREE.RingGeometry(ringConfig.inner, ringConfig.outer, low ? 120 : 180, 3);
     const meshRing = new THREE.Mesh(ringGeometry, ringMaterial);
     meshRing.rotation.x = -Math.PI / 2;
     meshRing.renderOrder = 2;
@@ -531,7 +536,7 @@ export function createPlanet(config = {}) {
         planetRadius: radius
       });
       const secondaryMesh = new THREE.Mesh(
-        new THREE.RingGeometry(outerInner, outerOuter, low ? 128 : 220, 4),
+        new THREE.RingGeometry(outerInner, outerOuter, low ? 96 : 140, 3),
         secondaryMaterial
       );
       secondaryMesh.rotation.x = -Math.PI / 2;
