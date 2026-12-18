@@ -240,6 +240,8 @@ async function main() {
       return { w: Math.round(r.width), h: Math.round(r.height), opacity: getComputedStyle(el).opacity };
     })()`);
     await evaluate(cdp, `document.querySelector('.planet[data-era="baroque"]')?.click(); true`);
+    await sleep(1100);
+    await evaluate(cdp, `document.querySelector('.atlas[open] .atlas-enter')?.click(); true`);
     await sleep(2800);
     if (SHOTS) await capture(cdp, 'universe-1-world');
     const uw1 = await evaluate(cdp, `(() => {
@@ -279,6 +281,8 @@ async function main() {
     await sleep(1400);
     if (SHOTS) await capture(cdp, 'universe-2-map');
     await evaluate(cdp, `document.querySelector('.planet[data-genre="jazz"]')?.click(); true`);
+    await sleep(1100);
+    await evaluate(cdp, `document.querySelector('.atlas[open] .atlas-enter')?.click(); true`);
     await sleep(2800);
     if (SHOTS) await capture(cdp, 'universe-2-world');
     await evaluate(cdp, `document.querySelector('[data-cabin-play]')?.click(); true`);
@@ -299,6 +303,8 @@ async function main() {
     await sleep(1400);
     if (SHOTS) await capture(cdp, 'universe-3-map');
     await evaluate(cdp, `document.querySelector('.planet[data-media="vinyl"]')?.click(); true`);
+    await sleep(1100);
+    await evaluate(cdp, `document.querySelector('.atlas[open] .atlas-enter')?.click(); true`);
     await sleep(2800);
     if (SHOTS) await capture(cdp, 'universe-3-world');
     await evaluate(cdp, `document.querySelector('[data-cabin-play]')?.click(); true`);
@@ -316,6 +322,7 @@ async function main() {
     /* ---------------- EXIT ROUTE ---------------- */
     await evaluate(cdp, `document.getElementById('worldBack')?.click(); true`);
     await sleep(1600);
+    await evaluate(cdp, `document.querySelector('.atlas-back')?.click(); true`);
     await evaluate(cdp, `document.querySelector('.nexus-return')?.click(); true`);
     await sleep(700);
     const loader = await evaluate(cdp, `Boolean(document.querySelector('.universe-loader'))`);

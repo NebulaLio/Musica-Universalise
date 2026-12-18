@@ -606,7 +606,7 @@
     return audio.play(era.motif);
   }
 
-  function bindWorld(era, index) {
+  function bindWorld(era, index, initialBranch) {
     setAudioPlaying(false);
     activeTrack = null;
     const branchButtons = $$('[data-world-branch]', worldStage);
@@ -629,6 +629,7 @@
       });
 
       worldView.dataset.branch = String(branchIndex);
+      worldView.style.setProperty('--place-x', (branchIndex*50)+'%');
       worldView.style.setProperty('--branch-color', palette[branchIndex]);
       worldView.style.setProperty('--branch-rgb', hexToRgb(palette[branchIndex]));
       worldView.style.setProperty('--branch-index', String(branchIndex));
@@ -669,7 +670,7 @@
       }
 
       if (modernSetMode) modernSetMode(branchIndex);
-      if (window.CosmosAudio && CosmosAudio.mounted) {
+      if (window.CosmosAudio && CosmosAudio.mounted && CosmosAudio.state.root === worldView) {
         CosmosAudio.setTrack(branchIndex, { accent: palette[branchIndex] });
       }
     };
@@ -698,7 +699,7 @@
       branchButtons[nextIndex].focus();
     };
 
-    selectBranch(0, false);
+    selectBranch(initialBranch, false);
 
     // Playback is owned by the shared Cosmos player once it is mounted;
     // the legacy hook below only remains as a no-script fallback.
@@ -728,7 +729,7 @@
       const scope = initModernScope(era, { activeBranch: 0 });
       if (scope) {
         modernSetMode = scope.setMode;
-        modernSetMode(0);
+        modernSetMode(initialBranch);
         activeSceneCleanup = () => {
           modernSetMode = null;
           scope.cleanup();
@@ -737,7 +738,7 @@
     }
   }
 
-  function renderWorld(index) {
+  function renderWorld(index, initialBranch = 0) {
     const era = ERAS[index];
     if (!era) return;
 
@@ -749,6 +750,7 @@
     stopWorldAudio();
 
     currentWorld = index;
+    worldView.style.setProperty('--place-y', (index*100/6)+'%');
     worldView.dataset.world = era.id;
     worldView.style.setProperty('--branch-color', BRANCH_PALETTES[era.id][0]);
     worldView.style.setProperty('--branch-rgb', hexToRgb(BRANCH_PALETTES[era.id][0]));
@@ -762,7 +764,7 @@
 
     const template = WORLD_TEMPLATES[era.id];
     worldStage.innerHTML = template(era);
-    bindWorld(era, index);
+    bindWorld(era, index, initialBranch);
 
     // The sound cabin: real recording when the catalogue has one, a live
     // procedural sketch when it does not, always with its own visualiser.
@@ -773,8 +775,8 @@
         tracks: era.tracks,
         universe: 'art',
         planet: era.id,
-        index: 0,
-        accent: BRANCH_PALETTES[era.id][0],
+        index: initialBranch,
+        accent: BRANCH_PALETTES[era.id][initialBranch],
         secondary: era.accent,
         style: 'art'
       });
@@ -804,7 +806,7 @@
     worldWarp.classList.add('is-active');
   }
 
-  function openWorld(eraId, trigger) {
+  function openWorld(eraId, trigger, initialBranch = 0) {
     const index = ERAS.findIndex((era) => era.id === eraId);
     if (index < 0) return;
 
@@ -823,7 +825,7 @@
     worldView.style.setProperty('--origin-x', `${originX}px`);
     worldView.style.setProperty('--origin-y', `${originY}px`);
 
-    renderWorld(index);
+    renderWorld(index, initialBranch);
     worldView.scrollTop = 0;
     worldView.removeAttribute('inert');
     worldView.setAttribute('aria-hidden', 'false');
@@ -837,13 +839,8 @@
     document.body.classList.add('is-world');
     animateWarpAt(originX, originY);
 
-    requestAnimationFrame(() => {
-      worldView.classList.add('is-open');
-    });
-
-    window.setTimeout(() => {
-      if (worldOpen) worldBack.focus({ preventScroll: true });
-    }, REDUCED_MOTION ? 40 : 220);
+    worldView.classList.add('is-open');
+    worldBack.focus({ preventScroll: true });
   }
 
   function closeWorld() {
@@ -852,7 +849,7 @@
     worldOpen = false;
     pendingWorld = null;
     stopWorldAudio();
-    if (window.CosmosAudio) CosmosAudio.unmount();
+    if (window.CosmosAudio && !atlas.inRoom) CosmosAudio.unmount();
     activeTrack = null;
     if (activeSceneCleanup) {
       activeSceneCleanup();
@@ -861,6 +858,7 @@
     modernSetMode = null;
     window.clearTimeout(switchingTimer);
 
+    worldStage.classList.remove('is-switching');
     worldView.classList.remove('is-open');
     worldView.setAttribute('inert', '');
     document.body.classList.remove('is-world');
@@ -879,6 +877,7 @@
       worldView.setAttribute('aria-hidden', 'true');
     }, 980);
 
+    if (atlas.resume(currentWorld, Number(worldView.dataset.branch || 0))) return;
     if (lastTrigger && document.contains(lastTrigger)) {
       window.setTimeout(() => {
         if (!worldOpen) lastTrigger.focus({ preventScroll: true });
@@ -951,6 +950,7 @@
       return;
     }
 
+    if (event.target.closest('.cabin')) return;
     const insideBranch = event.target.closest('[data-world-branch]');
     if (!insideBranch && event.key === 'ArrowLeft') {
       event.preventDefault();
@@ -976,6 +976,7 @@
 
   // Expose the new experience to the galaxy scene.
   MU.openWorld = openWorld;
+  const atlas = MU.atlas = new PlanetAtlas('art', ERAS, openWorld);
 
   // If the viewport is resized while a world is open, let the fixed scenes
   // recalculate without disturbing the current world.

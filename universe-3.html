@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="universe-nav.css">
   <link rel="stylesheet" href="media.css">
   <link rel="stylesheet" href="cosmos-player.css">
+  <link rel="stylesheet" href="atlas.css">
 </head>
 <body class="is-intro media-universe">
   <div class="scene" aria-hidden="true">
@@ -94,7 +95,7 @@
       <p class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span>THE MEDIA GALAXY / 003</p>
       <h1 class="stage__title" id="mediaGalaxyTitle"><span>媒介</span><em>宇宙</em></h1>
       <p class="stage__lede">音樂不只被創作，<br>也被載體重新發明。</p>
-      <p class="stage__guide"><span class="stage__guide-mark" aria-hidden="true">✳</span>點擊任一顆行星，<br>進入一座媒體檔案室。</p>
+      <p class="stage__guide"><span class="stage__guide-mark" aria-hidden="true">✳</span>點擊行星展開地圖，<br>沿著航線尋找音樂與故事。</p>
       <dl class="stage__stats">
         <div><dt>07</dt><dd>聲音媒介</dd></div>
         <div><dt>21</dt><dd>訊號節點</dd></div>
@@ -114,7 +115,7 @@
 
     <p class="stage__hint" id="mediaHint">
       <span class="stage__hint-icon" aria-hidden="true"><i></i></span>
-      <span>點擊行星 · 進入媒體檔案室</span>
+      <span>點擊行星 · 探索地表節點</span>
     </p>
 
     <p class="stage__coords" aria-hidden="true">25.03° N / 121.56° E<br><span>TAIPEI · SIGNAL MAP 003</span></p>
@@ -138,7 +139,7 @@
         <div class="world-top__lead">
           <button class="world-back" id="worldBack" type="button">
             <span class="world-back__arrow" aria-hidden="true">←</span>
-            <span>返回訊號圖</span>
+            <span>返回行星</span>
           </button>
           <a class="world-home" href="index.html" data-universe-link data-nexus-exit
              data-universe-title="星際樞紐" data-universe-sub="SPATIAL NEXUS · 三座宇宙的交會核心"
@@ -158,7 +159,7 @@
           <span class="world-nav__arrow" aria-hidden="true">←</span>
           <span class="world-nav__text"><small>PREVIOUS MEDIUM</small><b id="worldPrevName">網路</b></span>
         </button>
-        <p class="world-foot__hint">ESC 返回訊號圖</p>
+        <p class="world-foot__hint">ESC 返回行星</p>
         <button class="world-nav world-nav--next" id="worldNext" type="button">
           <span class="world-nav__text"><small>NEXT MEDIUM</small><b id="worldNextName">廣播</b></span>
           <span class="world-nav__arrow" aria-hidden="true">→</span>
@@ -173,6 +174,10 @@
 
   <script src="audio/manifest.js"></script>
   <script src="cosmos-player.js"></script>
+  <script src="starfield.js"></script>
+  <script src="planet-renderer.js"></script>
+  <script src="places.js"></script>
+  <script src="planet-atlas.js"></script>
   <script src="universe-nav.js"></script>
   <script src="media.js"></script>
 </body>

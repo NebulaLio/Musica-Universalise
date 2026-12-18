@@ -180,6 +180,7 @@
 
   function overlayOpen() {
     return Boolean(
+      document.querySelector('.atlas[open]') ||
       document.querySelector('.world.is-open') ||
       document.querySelector('.era-view.is-open') ||
       document.body.classList.contains('is-world') ||

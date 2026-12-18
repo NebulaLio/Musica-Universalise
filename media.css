@@ -171,9 +171,7 @@ body.is-ready .media-network {
   to { background-position: 96px 96px, 96px 96px; }
 }
 
-/* ------------------------------------------------------------
-   Planets: each medium has its own surface rhythm and satellite
-   ------------------------------------------------------------ */
+/* Satellite orbits */
 
 .planet--vinyl {
   --sat-size: 4px;
@@ -181,14 +179,6 @@ body.is-ready .media-network {
   --sat-time: 20s;
   --sat-radius: 1.04;
   --sat-delay: -7s;
-}
-
-.planet--vinyl .planet__motif {
-  opacity: 0.75;
-  background:
-    repeating-radial-gradient(circle at 50% 50%, transparent 0 6px, rgba(238, 214, 170, 0.12) 7px, transparent 8px 12px),
-    radial-gradient(circle at 50% 50%, rgba(240, 210, 154, 0.36) 0 8%, transparent 9% 25%, rgba(240, 210, 154, 0.16) 26% 27%, transparent 28%);
-  animation: media-vinyl-turn 22s linear infinite;
 }
 
 .planet--vinyl .planet__satellite {
@@ -201,25 +191,6 @@ body.is-ready .media-network {
   --sat-time: 16s;
   --sat-radius: 1.12;
   --sat-delay: -4s;
-}
-
-.planet--radio .planet__motif {
-  opacity: 0.76;
-  background:
-    repeating-radial-gradient(circle at 50% 50%, transparent 0 15%, rgba(154, 255, 232, 0.3) 16% 17%, transparent 18% 31%);
-  animation: media-radio-breathe 5.8s ease-in-out infinite;
-}
-
-.planet--radio .planet__motif::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 12%;
-  width: 1px;
-  height: 33%;
-  background: linear-gradient(to bottom, rgba(220, 255, 246, 0.9), transparent);
-  transform-origin: bottom center;
-  animation: media-radio-needle 6s ease-in-out infinite alternate;
 }
 
 .planet--radio .planet__satellite {
@@ -235,27 +206,6 @@ body.is-ready .media-network {
   --sat-delay: -2s;
 }
 
-.planet--cassette .planet__motif::before,
-.planet--cassette .planet__motif::after {
-  content: "";
-  position: absolute;
-  top: 32%;
-  width: 29%;
-  height: 29%;
-  border: 2px dashed rgba(255, 219, 177, 0.5);
-  border-radius: 50%;
-  animation: media-cassette-reel 4.5s linear infinite;
-}
-
-.planet--cassette .planet__motif::before {
-  left: 18%;
-}
-
-.planet--cassette .planet__motif::after {
-  right: 18%;
-  animation-direction: reverse;
-}
-
 .planet--cassette .planet__satellite {
   border-radius: 0;
 }
@@ -268,26 +218,6 @@ body.is-ready .media-network {
   --sat-delay: -6s;
 }
 
-.planet--tv .planet__motif {
-  opacity: 0.78;
-  background:
-    repeating-linear-gradient(0deg, rgba(127, 232, 255, 0.28) 0 1px, transparent 1px 5px),
-    linear-gradient(115deg, transparent 32%, rgba(255, 118, 218, 0.3) 33% 42%, transparent 43% 60%, rgba(127, 232, 255, 0.22) 61% 66%, transparent 67%);
-  animation: media-tv-scan 5s linear infinite;
-}
-
-.planet--tv .planet__motif::after {
-  content: "";
-  position: absolute;
-  left: 15%;
-  right: 15%;
-  top: 40%;
-  height: 14%;
-  background: rgba(169, 250, 255, 0.58);
-  clip-path: polygon(0 15%, 76% 0, 100% 64%, 22% 100%);
-  animation: media-tv-glitch 4.4s steps(1, end) infinite;
-}
-
 .planet--tv .planet__satellite {
   border-radius: 1px;
 }
@@ -298,15 +228,6 @@ body.is-ready .media-network {
   --sat-time: 19s;
   --sat-radius: 1.1;
   --sat-delay: -9s;
-}
-
-.planet--film .planet__motif {
-  opacity: 0.76;
-  background:
-    repeating-linear-gradient(90deg, transparent 0 8px, rgba(255, 212, 143, 0.22) 9px 10px, transparent 11px 18px),
-    linear-gradient(12deg, transparent 40%, rgba(255, 196, 107, 0.48) 41% 46%, transparent 47% 100%),
-    radial-gradient(circle at 72% 24%, rgba(255, 241, 207, 0.42), transparent 22%);
-  animation: media-film-sprocket 7s linear infinite;
 }
 
 .planet--film .planet__satellite {
@@ -323,27 +244,6 @@ body.is-ready .media-network {
   --sat-delay: -3s;
 }
 
-.planet--game .planet__motif {
-  opacity: 0.76;
-  background:
-    linear-gradient(rgba(200, 245, 106, 0.28) 1px, transparent 1px) 0 0 / 12px 12px,
-    linear-gradient(90deg, rgba(200, 245, 106, 0.28) 1px, transparent 1px) 0 0 / 12px 12px,
-    radial-gradient(circle at 68% 32%, rgba(138, 255, 206, 0.36), transparent 42%);
-  animation: media-game-grid 6s linear infinite;
-}
-
-.planet--game .planet__motif::after {
-  content: "";
-  position: absolute;
-  left: 32%;
-  top: 32%;
-  width: 27%;
-  height: 18%;
-  background: rgba(200, 245, 106, 0.62);
-  box-shadow: 8px 8px 0 rgba(127, 232, 255, 0.42);
-  animation: media-game-glitch 3.6s steps(1, end) infinite;
-}
-
 .planet--game .planet__satellite {
   border-radius: 0;
 }
@@ -356,26 +256,6 @@ body.is-ready .media-network {
   --sat-delay: -8s;
 }
 
-.planet--internet .planet__motif {
-  opacity: 0.74;
-  background:
-    repeating-linear-gradient(0deg, transparent 0 10px, rgba(166, 200, 255, 0.2) 11px, transparent 12px 21px),
-    linear-gradient(90deg, transparent 0 48%, rgba(197, 172, 255, 0.38) 49% 50%, transparent 51%),
-    radial-gradient(circle at 36% 28%, rgba(195, 226, 255, 0.32), transparent 30%);
-  animation: media-net-scan 8s linear infinite;
-}
-
-.planet--internet .planet__motif::after {
-  content: "";
-  position: absolute;
-  left: 18%;
-  right: 18%;
-  top: 48%;
-  height: 18%;
-  background: repeating-linear-gradient(90deg, rgba(201, 233, 255, 0.7) 0 2px, transparent 2px 6px);
-  animation: media-net-wave 2.8s ease-in-out infinite alternate;
-}
-
 .planet--internet .planet__satellite {
   clip-path: polygon(50% 0, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0 50%, 36% 36%);
   border-radius: 0;
@@ -385,53 +265,8 @@ body.is-ready .media-network {
   to { transform: rotate(360deg); }
 }
 
-@keyframes media-radio-breathe {
-  0%, 100% { opacity: 0.48; transform: scale(0.96); }
-  50% { opacity: 0.88; transform: scale(1.03); }
-}
-
-@keyframes media-radio-needle {
-  from { transform: rotate(-22deg); }
-  to { transform: rotate(21deg); }
-}
-
 @keyframes media-cassette-reel {
   to { transform: rotate(360deg); }
-}
-
-@keyframes media-tv-scan {
-  to { background-position: 0 12px, 0 0; }
-}
-
-@keyframes media-tv-glitch {
-  0%, 84%, 100% { opacity: 0.55; transform: translateX(0); }
-  86% { opacity: 0.1; transform: translateX(8%); }
-  89% { opacity: 0.9; transform: translateX(-4%); }
-  92% { opacity: 0.45; transform: translateX(0); }
-}
-
-@keyframes media-film-sprocket {
-  to { background-position: 18px 0, 0 0, center; }
-}
-
-@keyframes media-game-grid {
-  to { background-position: 12px 12px, 12px 12px, center; }
-}
-
-@keyframes media-game-glitch {
-  0%, 82%, 100% { opacity: 0.6; transform: translate(0); }
-  84% { opacity: 0.15; transform: translate(8%, -3%); }
-  87% { opacity: 0.88; transform: translate(-5%, 2%); }
-  91% { opacity: 0.42; transform: translate(0); }
-}
-
-@keyframes media-net-scan {
-  to { background-position: 0 24px, 0 0, center; }
-}
-
-@keyframes media-net-wave {
-  from { opacity: 0.38; transform: scaleY(0.72); }
-  to { opacity: 0.9; transform: scaleY(1.08); }
 }
 
 /* ------------------------------------------------------------

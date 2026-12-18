@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="universe-nav.css">
   <link rel="stylesheet" href="pop.css">
   <link rel="stylesheet" href="cosmos-player.css">
+  <link rel="stylesheet" href="atlas.css">
 </head>
 <body class="is-intro pop-universe">
   <div class="scene" aria-hidden="true">
@@ -91,7 +92,7 @@
       <p class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span>THE POP GALAXY / 002</p>
       <h1 class="stage__title" id="popGalaxyTitle"><span>流行</span><em>宇宙</em></h1>
       <p class="stage__lede">七種聲音不再按年代排隊，<br>而是以引力聚集成環。</p>
-      <p class="stage__guide"><span class="stage__guide-mark" aria-hidden="true">✦</span>點擊任一顆行星，<br>進入一座屬於它的聲音艙。</p>
+      <p class="stage__guide"><span class="stage__guide-mark" aria-hidden="true">✦</span>點擊行星展開地圖，<br>沿著航線尋找音樂與故事。</p>
       <dl class="stage__stats">
         <div><dt>07</dt><dd>流行類型</dd></div>
         <div><dt>21</dt><dd>聲音軌道</dd></div>
@@ -111,7 +112,7 @@
 
     <p class="stage__hint" id="popHint">
       <span class="stage__hint-icon" aria-hidden="true"><i></i></span>
-      <span>點擊行星 · 進入聲音艙</span>
+      <span>點擊行星 · 探索地表節點</span>
     </p>
 
     <p class="stage__coords" aria-hidden="true">25.03° N / 121.56° E<br><span>TAIPEI · POP ORBIT 002</span></p>
@@ -135,7 +136,7 @@
         <div class="world-top__lead">
           <button class="world-back" id="worldBack" type="button">
             <span class="world-back__arrow" aria-hidden="true">←</span>
-            <span>返回星圖</span>
+            <span>返回行星</span>
           </button>
           <a class="world-home" href="index.html" data-universe-link data-nexus-exit
              data-universe-title="星際樞紐" data-universe-sub="SPATIAL NEXUS · 三座宇宙的交會核心"
@@ -155,7 +156,7 @@
           <span class="world-nav__arrow" aria-hidden="true">←</span>
           <span class="world-nav__text"><small>PREVIOUS GENRE</small><b id="worldPrevName">流行</b></span>
         </button>
-        <p class="world-foot__hint">ESC 返回星圖</p>
+        <p class="world-foot__hint">ESC 返回行星</p>
         <button class="world-nav world-nav--next" id="worldNext" type="button">
           <span class="world-nav__text"><small>NEXT GENRE</small><b id="worldNextName">爵士</b></span>
           <span class="world-nav__arrow" aria-hidden="true">→</span>
@@ -170,6 +171,10 @@
 
   <script src="audio/manifest.js"></script>
   <script src="cosmos-player.js"></script>
+  <script src="starfield.js"></script>
+  <script src="planet-renderer.js"></script>
+  <script src="places.js"></script>
+  <script src="planet-atlas.js"></script>
   <script src="universe-nav.js"></script>
   <script src="pop.js"></script>
 </body>

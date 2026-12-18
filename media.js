@@ -439,7 +439,6 @@
 
   if (window.CosmosAudio) window.CosmosAudio.attach(MEDIA, 'media');
 
-  const TAU = Math.PI * 2;
   const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   const $ = (selector, scope = document) => scope.querySelector(selector);
@@ -455,20 +454,23 @@
   }
 
   function getMediaGeometry(w = window.innerWidth, h = window.innerHeight) {
-    if (w < 760) {
+    if (w > h && h <= 545) {
+      return { cx:w*.5, cy:h*.5, rx:w*.34, ry:h*.235 };
+    }
+    if (w <= 760) {
       return {
         cx: w * 0.5,
-        cy: h * 0.58,
-        rx: Math.min(w * 0.38, 155),
-        ry: Math.min(w * 0.38, 155)
+        cy: h * 0.55,
+        rx: Math.min(w * 0.36, 155),
+        ry: Math.min(h * 0.22, 190)
       };
     }
 
-    if (w < 1080 || h > w * 1.05) {
-      const portrait = h > w * 1.05;
+    if (w <= 1080 || h >= w) {
+      const portrait = h >= w;
       return {
         cx: portrait ? w * 0.5 : w * 0.52,
-        cy: portrait ? h * 0.63 : h * 0.64,
+        cy: portrait ? h * 0.56 : h * 0.53,
         rx: portrait ? Math.min(w * 0.36, 480) : Math.min(w * 0.34, 340),
         ry: portrait ? Math.min(h * 0.2, 280) : Math.min(h * 0.26, 240)
       };
@@ -476,262 +478,10 @@
 
     return {
       cx: w * 0.63,
-      cy: h * 0.535,
+      cy: h * 0.49,
       rx: Math.min(w * 0.29, 460),
       ry: Math.min(h * 0.29, 275)
     };
-  }
-
-  /* ----------------------------------------------------------
-     03. Signal-network canvas
-     ---------------------------------------------------------- */
-
-  class MediaGalaxy {
-    constructor(canvas) {
-      this.canvas = canvas;
-      this.ctx = canvas.getContext('2d');
-      this.dpr = Math.min(window.devicePixelRatio || 1.5, 1.5);
-      this.w = window.innerWidth;
-      this.h = window.innerHeight;
-      this.geo = getMediaGeometry();
-      this.reveal = REDUCED_MOTION ? 1 : 0;
-      this.fastReveal = false;
-      this.paused = false;
-      this.time = 0;
-      this.last = performance.now();
-      this.nodes = [];
-      this.sprites = this.createSprites();
-      this.resize();
-      this.tick = this.tick.bind(this);
-      requestAnimationFrame(this.tick);
-    }
-
-    createSprites() {
-      const star = (rgb) => {
-        const canvas = document.createElement('canvas');
-        canvas.width = 64;
-        canvas.height = 64;
-        const ctx = canvas.getContext('2d');
-        const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-        gradient.addColorStop(0, `rgba(${rgb}, 1)`);
-        gradient.addColorStop(0.09, `rgba(${rgb}, 0.88)`);
-        gradient.addColorStop(0.28, `rgba(${rgb}, 0.2)`);
-        gradient.addColorStop(0.65, `rgba(${rgb}, 0.04)`);
-        gradient.addColorStop(1, `rgba(${rgb}, 0)`);
-        ctx.fillStyle = gradient;
-        ctx.fillRect(0, 0, 64, 64);
-        return canvas;
-      };
-
-      const nebula = (rgb) => {
-        const canvas = document.createElement('canvas');
-        canvas.width = 256;
-        canvas.height = 256;
-        const ctx = canvas.getContext('2d');
-        const gradient = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
-        gradient.addColorStop(0, `rgba(${rgb}, 0.24)`);
-        gradient.addColorStop(0.38, `rgba(${rgb}, 0.11)`);
-        gradient.addColorStop(0.72, `rgba(${rgb}, 0.035)`);
-        gradient.addColorStop(1, `rgba(${rgb}, 0)`);
-        ctx.fillStyle = gradient;
-        ctx.fillRect(0, 0, 256, 256);
-        return canvas;
-      };
-
-      const core = document.createElement('canvas');
-      core.width = 512;
-      core.height = 512;
-      const coreCtx = core.getContext('2d');
-      const coreGradient = coreCtx.createRadialGradient(256, 256, 0, 256, 256, 256);
-      coreGradient.addColorStop(0, 'rgba(246, 255, 241, 1)');
-      coreGradient.addColorStop(0.055, 'rgba(198, 255, 231, 0.92)');
-      coreGradient.addColorStop(0.16, 'rgba(127, 227, 210, 0.3)');
-      coreGradient.addColorStop(0.38, 'rgba(118, 158, 255, 0.11)');
-      coreGradient.addColorStop(0.7, 'rgba(107, 100, 255, 0.035)');
-      coreGradient.addColorStop(1, 'rgba(60, 80, 255, 0)');
-      coreCtx.fillStyle = coreGradient;
-      coreCtx.fillRect(0, 0, 512, 512);
-
-      return {
-        stars: {
-          teal: star('154, 255, 232'),
-          gold: star('255, 217, 158'),
-          blue: star('167, 202, 255'),
-          violet: star('194, 172, 255'),
-          white: star('247, 255, 249')
-        },
-        nebulae: {
-          teal: nebula('77, 223, 202'),
-          gold: nebula('255, 188, 105'),
-          violet: nebula('148, 143, 255')
-        },
-        core
-      };
-    }
-
-    resize() {
-      this.w = window.innerWidth;
-      this.h = window.innerHeight;
-      this.dpr = Math.min(window.devicePixelRatio || 1.5, 1.5);
-      this.canvas.width = Math.round(this.w * this.dpr);
-      this.canvas.height = Math.round(this.h * this.dpr);
-      this.canvas.style.width = `${this.w}px`;
-      this.canvas.style.height = `${this.h}px`;
-      this.geo = getMediaGeometry(this.w, this.h);
-      this.radius = Math.max(this.geo.rx, this.geo.ry) * 1.45;
-      this.buildStars();
-      this.buildMotes();
-    }
-
-    buildStars() {
-      const count = clamp(Math.round((this.w * this.h) / 3900), 120, 360);
-      this.bgStars = Array.from({ length: count }, (_, index) => ({
-        x: Math.random() * this.w,
-        y: Math.random() * this.h,
-        size: Math.random() < 0.9 ? 1 : 1.6,
-        alpha: 0.15 + Math.random() * 0.55,
-        speed: 0.0002 + Math.random() * 0.001,
-        phase: Math.random() * TAU,
-        cross: index < 9
-      }));
-    }
-
-    buildMotes() {
-      const count = clamp(Math.round((this.w * this.h) / 9000), 45, 120);
-      const colors = ['teal', 'gold', 'blue', 'violet'];
-      this.motes = Array.from({ length: count }, () => ({
-        angle: Math.random() * TAU,
-        radius: 0.1 + Math.random() * 0.95,
-        speed: 0.00001 + Math.random() * 0.00005,
-        size: 0.5 + Math.random() * 1.3,
-        alpha: 0.12 + Math.random() * 0.4,
-        sprite: this.sprites.stars[colors[Math.floor(Math.random() * colors.length)]],
-        phase: Math.random() * TAU
-      }));
-    }
-
-    setNodes(points) {
-      this.nodes = points;
-    }
-
-    resetReveal() {
-      this.reveal = REDUCED_MOTION ? 1 : 0;
-      this.fastReveal = false;
-      this.time = 0;
-    }
-
-    skipReveal() {
-      this.fastReveal = true;
-    }
-
-    tick(now) {
-      const dt = Math.min(42, Math.max(0, now - this.last));
-      this.last = now;
-      if (!this.paused) {
-        if (this.reveal < 1) this.reveal = Math.min(1, this.reveal + dt / (this.fastReveal ? 320 : 3600));
-        this.time += dt;
-        this.draw(now);
-      }
-      requestAnimationFrame(this.tick);
-    }
-
-    draw(now) {
-      const ctx = this.ctx;
-      const { w, h, dpr } = this;
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      this.drawBackground(now);
-      this.drawSignal(now);
-    }
-
-    drawBackground(now) {
-      if (this.reveal <= 0.001) return;
-      const ctx = this.ctx;
-      const p = clamp(this.reveal * 3.2, 0, 1);
-      ctx.save();
-      for (const star of this.bgStars) {
-        const twinkle = 0.52 + 0.48 * Math.sin(now * star.speed + star.phase);
-        ctx.globalAlpha = p * star.alpha * twinkle;
-        ctx.fillStyle = 'rgba(220, 242, 238, 0.9)';
-        if (star.cross) {
-          ctx.fillRect(star.x - 3, star.y, 6, 0.6);
-          ctx.fillRect(star.x, star.y - 3, 0.6, 6);
-        } else {
-          ctx.fillRect(star.x, star.y, star.size, star.size);
-        }
-      }
-      ctx.restore();
-    }
-
-    drawSignal(now) {
-      if (this.reveal <= 0.001) return;
-      const ctx = this.ctx;
-      const { cx, cy } = this.geo;
-      const R = this.radius;
-      const reveal = this.reveal;
-
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.translate(cx, cy);
-
-      // Diffuse signal haze behind the node network.
-      const haze = R * 1.8;
-      ctx.globalAlpha = reveal * 0.25;
-      ctx.drawImage(this.sprites.nebulae.teal, -haze * 0.8, -haze * 0.65, haze * 1.6, haze * 1.3);
-      ctx.globalAlpha = reveal * 0.14;
-      ctx.drawImage(this.sprites.nebulae.gold, haze * 0.1, -haze * 0.72, haze * 0.9, haze * 0.8);
-      ctx.globalAlpha = reveal * 0.12;
-      ctx.drawImage(this.sprites.nebulae.violet, -haze * 0.9, haze * 0.15, haze * 0.8, haze * 0.7);
-
-      // Core beacon.
-      const coreSize = R * 0.7;
-      ctx.globalAlpha = reveal * 0.9;
-      ctx.drawImage(this.sprites.core, -coreSize / 2, -coreSize / 2, coreSize, coreSize);
-
-      // Expanding radio rings.
-      for (let i = 0; i < 4; i += 1) {
-        const progress = ((now * 0.000045 + i / 4) % 1 + 1) % 1;
-        const radius = R * (0.1 + progress * 0.94);
-        const alpha = (1 - progress) * 0.24 * reveal;
-        if (alpha <= 0.002) continue;
-        ctx.globalAlpha = alpha;
-        ctx.strokeStyle = i % 2 === 0 ? 'rgba(127, 227, 210, 0.82)' : 'rgba(242, 199, 125, 0.66)';
-        ctx.lineWidth = 1;
-        ctx.setLineDash([1.5, 9]);
-        ctx.lineDashOffset = -now * 0.012 - i * 9;
-        ctx.beginPath();
-        ctx.arc(0, 0, radius, 0, TAU);
-        ctx.stroke();
-      }
-      ctx.setLineDash([]);
-
-      // Signal motes travelling outward.
-      for (const mote of this.motes) {
-        const progress = ((now * mote.speed + mote.radius) % 1 + 1) % 1;
-        const radius = R * (0.08 + progress * 1.06);
-        const alpha = mote.alpha * reveal * (0.55 + 0.45 * Math.sin(now * 0.0012 + mote.phase));
-        if (alpha <= 0.005) continue;
-        const x = Math.cos(mote.angle) * radius;
-        const y = Math.sin(mote.angle) * radius * 0.82;
-        const size = mote.size * 7;
-        ctx.globalAlpha = alpha;
-        ctx.drawImage(mote.sprite, x - size / 2, y - size / 2, size, size);
-      }
-
-      // Small halos under each planet node.
-      if (this.nodes.length) {
-        for (const node of this.nodes) {
-          const x = node.x - cx;
-          const y = node.y - cy;
-          const glowSize = 72;
-          ctx.globalAlpha = reveal * 0.2;
-          ctx.drawImage(this.sprites.stars.white, x - glowSize / 2, y - glowSize / 2, glowSize, glowSize);
-        }
-      }
-
-      ctx.restore();
-    }
   }
 
   /* ----------------------------------------------------------
@@ -756,7 +506,6 @@
   function createPlanets() {
     planetsEl.innerHTML = MEDIA.map((media, index) => {
       const planet = media.planet;
-      const ring = planet.ring ? '<span class="planet__ring" aria-hidden="true"></span>' : '';
       return `
         <button
           class="planet planet--${media.id}"
@@ -778,11 +527,7 @@
           <span class="planet__visual" aria-hidden="true">
             <span class="planet__float">
               <span class="planet__halo"></span>
-              <span class="planet__body">
-                <span class="planet__surface"></span>
-                <span class="planet__motif"></span>
-              </span>
-              ${ring}
+              <span class="planet__body"></span>
             </span>
             <span class="planet__satellite"></span>
           </span>
@@ -799,8 +544,7 @@
     planetElements = $$('.planet', planetsEl);
     planetElements.forEach((element) => {
       element.addEventListener('click', () => {
-        const media = MEDIA.find((item) => item.id === element.dataset.media);
-        if (media) openWorld(media.id, element);
+        atlas.open(Number(element.dataset.index));
       });
     });
   }
@@ -1261,7 +1005,7 @@
     worldNext.setAttribute('aria-label', `下一個媒介：${next.name}`);
   }
 
-  function bindWorld(media) {
+  function bindWorld(media, initialBranch) {
     setAudioPlaying(false);
     activeTrack = null;
     const branchButtons = $$('[data-world-branch]', worldStage);
@@ -1282,6 +1026,7 @@
       });
 
       worldView.dataset.branch = String(branchIndex);
+      worldView.style.setProperty('--place-x', (branchIndex*50)+'%');
       worldView.style.setProperty('--branch-color', media.accent);
       worldView.style.setProperty('--branch-rgb', media.accentRgb);
 
@@ -1322,7 +1067,7 @@
         window.setTimeout(() => loreBox.classList.remove('is-swapping'), 140);
       }
 
-      if (window.CosmosAudio && CosmosAudio.mounted) {
+      if (window.CosmosAudio && CosmosAudio.mounted && CosmosAudio.state.root === worldView) {
         CosmosAudio.setTrack(branchIndex, { accent: media.accent });
       }
     };
@@ -1347,7 +1092,7 @@
       branchButtons[nextIndex].focus();
     };
 
-    selectBranch(0, false);
+    selectBranch(initialBranch, false);
 
     const playButton = $('[data-world-play]', worldStage);
     if (playButton && !window.CosmosAudio) {
@@ -1372,18 +1117,19 @@
     }
   }
 
-  function renderWorld(index) {
+  function renderWorld(index, initialBranch = 0) {
     const media = MEDIA[index];
     if (!media) return;
     stopWorldAudio();
     currentWorld = index;
+    worldView.style.setProperty('--place-y', (index*100/6)+'%');
     worldView.dataset.world = media.id;
     worldView.style.setProperty('--media-accent', media.accent);
     worldView.style.setProperty('--media-accent-rgb', media.accentRgb);
     worldIndex.textContent = media.idx;
     worldEn.textContent = media.en;
     worldStage.innerHTML = worldTemplate(media);
-    bindWorld(media);
+    bindWorld(media, initialBranch);
 
     if (window.CosmosAudio) {
       CosmosAudio.mount({
@@ -1392,7 +1138,7 @@
         tracks: media.tracks,
         universe: 'media',
         planet: media.id,
-        index: 0,
+        index: initialBranch,
         accent: media.accent,
         secondary: '#a6c8ff',
         style: 'media'
@@ -1426,7 +1172,7 @@
     }
   }
 
-  function openWorld(mediaId, trigger) {
+  function openWorld(mediaId, trigger, initialBranch = 0) {
     const index = MEDIA.findIndex((media) => media.id === mediaId);
     if (index < 0) return;
     if (worldOpen) {
@@ -1442,7 +1188,7 @@
     worldView.style.setProperty('--origin-x', `${originX}px`);
     worldView.style.setProperty('--origin-y', `${originY}px`);
 
-    renderWorld(index);
+    renderWorld(index, initialBranch);
     worldView.removeAttribute('inert');
     worldView.setAttribute('aria-hidden', 'false');
     stageEl.setAttribute('inert', '');
@@ -1453,10 +1199,8 @@
     worldOpen = true;
     galaxy.paused = true;
     document.body.classList.add('is-media-world');
-    requestAnimationFrame(() => worldView.classList.add('is-open'));
-    window.setTimeout(() => {
-      if (worldOpen) worldBack.focus({ preventScroll: true });
-    }, REDUCED_MOTION ? 40 : 220);
+    worldView.classList.add('is-open');
+    worldBack.focus({ preventScroll: true });
   }
 
   function closeWorld() {
@@ -1464,9 +1208,10 @@
     worldOpen = false;
     pendingWorld = null;
     stopWorldAudio();
-    if (window.CosmosAudio) CosmosAudio.unmount();
+    if (window.CosmosAudio && !atlas.inRoom) CosmosAudio.unmount();
     activeTrack = null;
     window.clearTimeout(switchingTimer);
+    worldStage.classList.remove('is-switching');
     worldView.classList.remove('is-open');
     worldView.setAttribute('inert', '');
     document.body.classList.remove('is-media-world');
@@ -1483,6 +1228,7 @@
       if (!worldOpen) worldView.setAttribute('aria-hidden', 'true');
     }, 980);
 
+    if (atlas.resume(currentWorld, Number(worldView.dataset.branch || 0))) return;
     if (lastTrigger && document.contains(lastTrigger)) {
       window.setTimeout(() => {
         if (!worldOpen) lastTrigger.focus({ preventScroll: true });
@@ -1526,6 +1272,7 @@
       closeWorld();
       return;
     }
+    if (event.target.closest('.cabin')) return;
     const insideBranch = event.target.closest('[data-world-branch]');
     if (!insideBranch && event.key === 'ArrowLeft') {
       event.preventDefault();
@@ -1658,7 +1405,7 @@
   });
 
   window.addEventListener('resize', () => {
-    if (worldOpen || !galaxy) return;
+    if (!galaxy) return;
     galaxy.resize();
     layoutPlanets();
   });
@@ -1668,10 +1415,11 @@
      ---------------------------------------------------------- */
 
   const canvas = $('#mediaCanvas');
-  galaxy = new MediaGalaxy(canvas);
+  galaxy = new Starfield(canvas, 'media', getMediaGeometry);
 
   createPlanets();
   layoutPlanets();
+  const atlas = new PlanetAtlas('media', MEDIA, openWorld);
 
   if (REDUCED_MOTION) {
     document.body.classList.remove('is-intro');

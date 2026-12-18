@@ -58,9 +58,10 @@
     if (!Array.isArray(dataset)) return dataset;
     for (const item of dataset) {
       const tracks = entriesFor(universe, item.id);
-      if (!tracks || !Array.isArray(item.tracks)) continue;
+      if (!Array.isArray(item.tracks)) continue;
       item.tracks.forEach((track, index) => {
-        const entry = tracks[index];
+        const entry = tracks?.[index];
+        track.motif = item.motif;
         if (!entry || !entry.src) return;
         track.src = entry.src;
         track.performer = entry.performer || '';
@@ -126,7 +127,9 @@
 
       for (let i = 0; i < 4; i += 1) {
         const scale = motif.scale;
-        const degree = scale[Math.floor(Math.random() * scale.length)];
+        const pattern = motif.pattern;
+        const n = pattern ? pattern[(this.step * 4 + i) % pattern.length] : Math.floor(Math.random() * scale.length);
+        const degree = scale[n % scale.length] + 12 * Math.floor(n / scale.length);
         const midi = motif.root + degree + (Math.random() < 0.28 ? 12 : 0);
         this.note(midi, now + (i * stepMs) / 1000, stepMs * 1.7, i === 0 ? 0.05 : 0.038, motif.wave);
       }
@@ -615,7 +618,12 @@
     player.mode = 'synth';
     if (ctx.state === 'suspended') ctx.resume();
     const seed = (player.universe || '').length + player.index + (track && track.title ? track.title.length : 0);
-    player.sketch.start(seed, track && track.motif);
+    const motif = track?.motif;
+    player.sketch.start(seed, motif && {
+      ...motif,
+      root: motif.root + [0, 5, 7][player.index],
+      tempo: motif.tempo * [1, 1.08, .92][player.index]
+    });
     player.playing = true;
     updateTransportUI();
     setBadge(track);
@@ -780,7 +788,9 @@
   }
 
   function mount(options = {}) {
-    unmount({ keepRoot: true });
+    // Moving between the globe and its room must not restart the same recording.
+    const keepAudio = player.mounted && currentTrack() === options.tracks?.[options.index || 0];
+    unmount({ keepAudio });
     const root = options.root;
     if (!root) return;
 
@@ -876,7 +886,7 @@
       player.resizeHandler = onResize;
     }
 
-    if (track && track.src) player.mode = 'file';
+    if (!keepAudio && track && track.src) player.mode = 'file';
     setBadge(track);
     setFoot(track);
     updateTransportUI();
@@ -888,10 +898,13 @@
   }
 
   function unmount(options = {}) {
-    if (player.sketch) player.sketch.stop();
-    stopFile();
-    player.playing = false;
-    player.mounted = !options.keepRoot ? false : player.mounted;
+    if (!options.keepAudio) {
+      if (player.sketch) player.sketch.stop();
+      stopFile();
+      player.playing = false;
+      player.mode = 'idle';
+    }
+    player.mounted = false;
     if (player.raf) {
       cancelAnimationFrame(player.raf);
       player.raf = 0;
@@ -906,11 +919,9 @@
       player.root.style.removeProperty('--cosmos-level');
       player.root.style.removeProperty('--cosmos-bass');
       player.root.style.removeProperty('--cosmos-glow');
-      if (!options.keepRoot) player.root.classList.remove('has-cabin');
+      player.root.classList.remove('has-cabin');
     }
-    player.mode = 'idle';
     player.ui = {};
-    player.el = null;
   }
 
   document.addEventListener('visibilitychange', () => {

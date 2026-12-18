@@ -826,194 +826,14 @@ body.is-ready .planet__visual {
   transition: box-shadow 0.5s ease, filter 0.5s ease;
 }
 
-.planet__surface {
-  position: absolute;
-  inset: -6%;
-  border-radius: 50%;
-  background:
-    repeating-linear-gradient(172deg, transparent 0 6px, rgba(255, 255, 255, 0.18) 7px, transparent 8px),
-    repeating-linear-gradient(88deg, transparent 0 11px, rgba(0, 0, 0, 0.12) 12px, transparent 14px),
-    radial-gradient(circle at 68% 28%, transparent 0 17%, rgba(255, 255, 255, 0.1) 18% 19%, transparent 20% 36%, rgba(0, 0, 0, 0.12) 37% 38%, transparent 39%);
-  mix-blend-mode: soft-light;
-  opacity: 0.58;
-  transform: rotate(-12deg) scale(1.03);
-}
+/* Satellite orbits */
 
-.planet__body::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  border-radius: 50%;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
-    inset 0 0 16px rgba(0, 0, 0, 0.38);
-  pointer-events: none;
-}
-
-.planet__motif {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  display: block;
-  overflow: hidden;
-  border-radius: 50%;
-  pointer-events: none;
-  opacity: 0.62;
-  mix-blend-mode: screen;
-}
-
-/* Each planet's surface quotes the world behind it. */
-.planet--medieval .planet__motif {
-  opacity: 0.78;
-  background:
-    repeating-conic-gradient(from 12deg, rgba(255, 235, 191, 0.4) 0 3deg, transparent 3deg 30deg),
-    radial-gradient(circle at 50% 50%, rgba(255, 244, 214, 0.3) 0 7%, transparent 8% 22%, rgba(255, 234, 190, 0.2) 23% 24%, transparent 25% 43%, rgba(255, 234, 190, 0.13) 44% 45%, transparent 46%);
-}
-
-.planet--medieval .planet__motif::after {
-  content: "";
-  position: absolute;
-  inset: 18%;
-  border: 1px solid rgba(255, 229, 181, 0.5);
-  border-radius: 50%;
-  box-shadow: 0 0 8px rgba(255, 215, 160, 0.25);
-}
-
-.planet--renaissance .planet__motif {
-  opacity: 0.6;
-  background:
-    radial-gradient(ellipse at 30% 32%, rgba(127, 150, 96, 0.52), transparent 48%),
-    radial-gradient(ellipse at 70% 66%, rgba(188, 116, 73, 0.46), transparent 52%),
-    radial-gradient(circle at 38% 25%, rgba(255, 255, 255, 0.32), transparent 24%);
-}
-
-.planet--renaissance .planet__motif::before,
-.planet--renaissance .planet__motif::after {
-  content: "";
-  position: absolute;
-  inset: 21% 7%;
-  border: 1px solid rgba(255, 248, 224, 0.56);
-  border-radius: 50%;
-  transform: rotate(26deg);
-}
-
-.planet--renaissance .planet__motif::after {
-  inset: 27% 3%;
-  border-color: rgba(255, 248, 224, 0.3);
-  transform: rotate(-32deg);
-}
-
-.planet--baroque .planet__motif {
-  opacity: 0.72;
-  background:
-    repeating-conic-gradient(from 0deg at 50% 50%, transparent 0 17deg, rgba(255, 223, 150, 0.3) 18deg 20deg, transparent 21deg 36deg),
-    radial-gradient(circle at 32% 26%, rgba(255, 247, 217, 0.52), transparent 24%),
-    radial-gradient(circle at 68% 74%, rgba(72, 28, 12, 0.62), transparent 55%);
-}
-
-.planet--baroque .planet__motif::after {
-  content: "";
-  position: absolute;
-  inset: 12%;
-  border: 1px solid rgba(255, 224, 156, 0.46);
-  border-radius: 50%;
-  transform: rotate(-24deg) scaleX(1.25);
-  box-shadow: 0 0 10px rgba(255, 201, 107, 0.2);
-}
-
-.planet--classical .planet__motif {
-  opacity: 0.72;
-  background:
-    repeating-conic-gradient(from 0deg, rgba(255, 250, 229, 0.42) 0 0.7deg, transparent 0.7deg 15deg),
-    radial-gradient(circle at 50% 50%, transparent 0 26%, rgba(255, 248, 226, 0.28) 27% 28%, transparent 29% 45%, rgba(255, 248, 226, 0.16) 46% 47%, transparent 48%);
-}
-
-.planet--classical .planet__motif::after {
-  content: "";
-  position: absolute;
-  inset: 19%;
-  border: 1px solid rgba(255, 249, 231, 0.48);
-  border-radius: 50%;
-}
-
-.planet--romantic .planet__motif {
-  opacity: 0.68;
-  background:
-    repeating-linear-gradient(164deg, transparent 0 7px, rgba(205, 216, 255, 0.16) 8px, transparent 9px 17px),
-    radial-gradient(circle at 72% 32%, transparent 0 18%, rgba(255, 219, 226, 0.46) 19% 24%, transparent 25% 33%),
-    radial-gradient(ellipse at 35% 68%, rgba(96, 108, 170, 0.48), transparent 55%);
-}
-
-.planet--romantic .planet__motif::after {
-  content: "";
-  position: absolute;
-  top: 8%;
-  right: 10%;
-  width: 48%;
-  height: 48%;
-  border-radius: 50%;
-  background: rgba(7, 7, 14, 0.82);
-  box-shadow: 0 0 12px rgba(255, 218, 225, 0.16);
-}
-
-.planet--modern .planet__motif {
-  opacity: 0.78;
-  background:
-    linear-gradient(104deg, transparent 0 20%, rgba(98, 244, 255, 0.38) 21% 25%, transparent 26% 53%, rgba(255, 79, 216, 0.34) 54% 58%, transparent 59%),
-    repeating-linear-gradient(0deg, transparent 0 8px, rgba(1, 7, 10, 0.5) 9px 11px, transparent 12px 22px);
-}
-
-.planet--modern .planet__motif::before {
-  content: "";
-  position: absolute;
-  left: 10%;
-  top: 24%;
-  width: 52%;
-  height: 7%;
-  background: rgba(98, 244, 255, 0.55);
-  clip-path: polygon(0 0, 100% 0, 80% 100%, 0 100%);
-}
-
-.planet--modern .planet__motif::after {
-  content: "";
-  position: absolute;
-  right: 10%;
-  bottom: 26%;
-  width: 43%;
-  height: 5%;
-  background: rgba(255, 79, 216, 0.55);
-}
-
-.planet--contemporary .planet__motif {
-  opacity: 0.66;
-  background:
-    repeating-radial-gradient(circle at 50% 50%, transparent 0 13%, rgba(174, 155, 255, 0.2) 14% 15%, transparent 16% 28%),
-    linear-gradient(28deg, transparent 0 48%, rgba(127, 232, 255, 0.42) 49% 50%, transparent 51%),
-    linear-gradient(-28deg, transparent 0 48%, rgba(174, 155, 255, 0.34) 49% 50%, transparent 51%);
-}
-
-.planet--contemporary .planet__motif::after {
-  content: "";
-  position: absolute;
-  inset: 20% 5%;
-  border: 1px solid rgba(190, 178, 255, 0.5);
-  border-radius: 50%;
-  transform: rotate(-24deg);
-  box-shadow: 0 0 9px rgba(174, 155, 255, 0.2);
-}
-
-/* Every planet carries one small moving signature and its own surface motion. */
 .planet--medieval {
   --sat-size: 3px;
   --sat-color: #ffe3ae;
   --sat-time: 17s;
   --sat-radius: 1.02;
   --sat-delay: -5s;
-}
-
-.planet--medieval .planet__motif {
-  animation: planetSlowSpin 46s linear infinite;
 }
 
 .planet--medieval .planet__satellite {
@@ -1027,14 +847,6 @@ body.is-ready .planet__visual {
   --sat-time: 22s;
   --sat-radius: 1.08;
   --sat-delay: -9s;
-}
-
-.planet--renaissance .planet__motif::before {
-  animation: planetRibbonA 17s ease-in-out infinite alternate;
-}
-
-.planet--renaissance .planet__motif::after {
-  animation: planetRibbonB 23s ease-in-out infinite alternate-reverse;
 }
 
 .planet--renaissance .planet__satellite {
@@ -1052,28 +864,12 @@ body.is-ready .planet__visual {
   --sat-delay: -2s;
 }
 
-.planet--baroque .planet__motif {
-  animation: planetSlowSpin 34s linear infinite;
-}
-
-.planet--baroque .planet__motif::after {
-  animation: planetBaroqueArc 7s ease-in-out infinite alternate;
-}
-
 .planet--classical {
   --sat-size: 4px;
   --sat-color: #fff2ce;
   --sat-time: 24s;
   --sat-radius: 1.04;
   --sat-delay: -12s;
-}
-
-.planet--classical .planet__motif {
-  animation: planetSlowSpin 42s linear infinite;
-}
-
-.planet--classical .planet__motif::after {
-  animation: planetClockPulse 8s ease-in-out infinite;
 }
 
 .planet--classical .planet__satellite {
@@ -1092,10 +888,6 @@ body.is-ready .planet__visual {
   --sat-delay: -7s;
 }
 
-.planet--romantic .planet__motif::after {
-  animation: planetCrescentDrift 13s ease-in-out infinite alternate;
-}
-
 .planet--romantic .planet__satellite {
   width: 5px;
   height: 5px;
@@ -1111,14 +903,6 @@ body.is-ready .planet__visual {
   --sat-delay: -3s;
 }
 
-.planet--modern .planet__motif::before {
-  animation: planetGlitchA 4.6s steps(1, end) infinite;
-}
-
-.planet--modern .planet__motif::after {
-  animation: planetGlitchB 6.1s steps(1, end) infinite;
-}
-
 .planet--modern .planet__satellite {
   border-radius: 0;
 }
@@ -1131,41 +915,10 @@ body.is-ready .planet__visual {
   --sat-delay: -1s;
 }
 
-.planet--contemporary .planet__motif {
-  animation: planetSlowSpin 30s linear infinite;
-}
-
-.planet--contemporary .planet__motif::after {
-  animation: planetRingPulse 7s ease-in-out infinite;
-}
-
 .planet--contemporary .planet__satellite {
   background: transparent;
   border: 1px solid var(--sat-color);
   box-shadow: 0 0 8px rgba(190, 178, 255, 0.55);
-}
-
-.planet__ring {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 168%;
-  height: 38%;
-  transform: translate(-50%, -50%) rotate(-19deg);
-  border: 1px solid rgba(255, 236, 199, 0.62);
-  border-radius: 50%;
-  box-shadow:
-    0 0 8px rgba(255, 217, 163, 0.22),
-    inset 0 0 8px rgba(255, 217, 163, 0.14);
-  opacity: 0.75;
-}
-
-.planet__ring::after {
-  content: "";
-  position: absolute;
-  inset: 3px;
-  border: 1px solid rgba(255, 236, 199, 0.18);
-  border-radius: 50%;
 }
 
 .planet__meta {
@@ -2799,102 +2552,6 @@ body.is-ready .stage__coords {
   }
   to {
     transform: rotate(360deg) translateX(calc(var(--size, 58px) * var(--sat-radius, 0.96))) rotate(-360deg);
-  }
-}
-
-@keyframes planetSlowSpin {
-  to { transform: rotate(360deg); }
-}
-
-@keyframes planetRibbonA {
-  from { transform: rotate(21deg) scaleX(0.94) scaleY(1.02); }
-  to { transform: rotate(33deg) scaleX(1.07) scaleY(0.97); }
-}
-
-@keyframes planetRibbonB {
-  from { transform: rotate(-38deg) scaleX(1.02) scaleY(0.96); }
-  to { transform: rotate(-26deg) scaleX(0.94) scaleY(1.05); }
-}
-
-@keyframes planetBaroqueArc {
-  from {
-    opacity: 0.48;
-    transform: rotate(-27deg) scaleX(1.15) scaleY(0.94);
-  }
-  to {
-    opacity: 0.92;
-    transform: rotate(-17deg) scaleX(1.35) scaleY(1.04);
-  }
-}
-
-@keyframes planetClockPulse {
-  0%, 100% {
-    opacity: 0.44;
-    transform: scale(0.96);
-  }
-  50% {
-    opacity: 0.88;
-    transform: scale(1.05);
-  }
-}
-
-@keyframes planetCrescentDrift {
-  from {
-    transform: translate(-1%, -1%) scale(0.96);
-    opacity: 0.66;
-  }
-  to {
-    transform: translate(3%, 2%) scale(1.04);
-    opacity: 0.92;
-  }
-}
-
-@keyframes planetGlitchA {
-  0%, 84%, 100% {
-    transform: translateX(0);
-    opacity: 0.58;
-  }
-  86% {
-    transform: translateX(12%) skewX(-12deg);
-    opacity: 0.16;
-  }
-  89% {
-    transform: translateX(-8%);
-    opacity: 0.92;
-  }
-  92% {
-    transform: translateX(3%);
-    opacity: 0.4;
-  }
-}
-
-@keyframes planetGlitchB {
-  0%, 78%, 100% {
-    transform: translateX(0);
-    opacity: 0.5;
-  }
-  80% {
-    transform: translateX(-14%);
-    opacity: 0.12;
-  }
-  83% {
-    transform: translateX(7%);
-    opacity: 0.86;
-  }
-  87% {
-    transform: translateX(0);
-    opacity: 0.5;
-  }
-}
-
-@keyframes planetRingPulse {
-  0%, 100% {
-    opacity: 0.36;
-    transform: rotate(-24deg) scale(0.96);
-  }
-  50% {
-    opacity: 0.78;
-    transform: rotate(-20deg) scale(1.04);
   }
 }
 

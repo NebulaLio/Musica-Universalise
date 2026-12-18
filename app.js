@@ -36,7 +36,7 @@
       accentRgb: '185, 167, 255',
       planet: {
         angle: 198,
-        orbit: 0.38,
+        orbit: 0.47,
         size: 44,
         c1: '#e8dcff',
         c2: '#7e6bd8',
@@ -107,7 +107,7 @@
       accentRgb: '255, 196, 138',
       planet: {
         angle: 266,
-        orbit: 0.55,
+        orbit: 0.76,
         size: 52,
         c1: '#ffe1b5',
         c2: '#d68a5c',
@@ -524,22 +524,11 @@
      02. Utilities
      ---------------------------------------------------------- */
 
-  const TAU = Math.PI * 2;
   const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-  const lerp = (a, b, t) => a + (b - a) * t;
 
   const $ = (selector, scope = document) => scope.querySelector(selector);
   const $$ = (selector, scope = document) => [...scope.querySelectorAll(selector)];
-
-  function gaussian() {
-    // Box-Muller, clamped so a single wild value can't break the arms.
-    let u = 0;
-    let v = 0;
-    while (u === 0) u = Math.random();
-    while (v === 0) v = Math.random();
-    return clamp(Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * v), -2.4, 2.4);
-  }
 
   function escapeHTML(value) {
     return String(value)
@@ -551,28 +540,31 @@
   }
 
   function getGeometry(w = window.innerWidth, h = window.innerHeight) {
-    if (w < 760) {
+    if (w > h && h <= 545) {
+      return { cx:w*.5, cy:h*.5, rx:w*.34, ry:h*.235 };
+    }
+    if (w <= 760) {
       return {
         cx: w * 0.5,
-        cy: h * 0.57,
+        cy: h * 0.55,
         rx: Math.min(w * 0.33, 220),
         ry: Math.min(h * 0.21, 230)
       };
     }
 
-    if (w < 1080 || h > w * 1.05) {
-      const portrait = h > w * 1.05;
+    if (w <= 1080 || h >= w) {
+      const portrait = h >= w;
       return {
         cx: portrait ? w * 0.5 : w * 0.52,
-        cy: portrait ? h * 0.63 : h * 0.64,
+        cy: portrait ? h * 0.56 : h * 0.53,
         rx: portrait ? Math.min(w * 0.36, 480) : Math.min(w * 0.34, 340),
-        ry: portrait ? Math.min(h * 0.2, 280) : Math.min(h * 0.2, 210)
+        ry: portrait ? Math.min(h * 0.2, 280) : Math.min(h * 0.24, 210)
       };
     }
 
     return {
       cx: w * 0.64,
-      cy: h * 0.535,
+      cy: h * 0.49,
       rx: Math.min(w * 0.285, 480),
       ry: Math.min(h * 0.3, 290)
     };
@@ -806,583 +798,6 @@
   }
 
   /* ----------------------------------------------------------
-     04. Galaxy canvas scene
-     ---------------------------------------------------------- */
-
-  class GalaxyScene {
-    constructor(canvas) {
-      this.canvas = canvas;
-      this.ctx = canvas.getContext('2d');
-      this.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      this.w = window.innerWidth;
-      this.h = window.innerHeight;
-      this.geo = getGeometry(this.w, this.h);
-      this.reveal = REDUCED_MOTION ? 1 : 0;
-      this.fastReveal = false;
-      this.paused = false;
-      this.spin = 0.4;
-      this.last = performance.now();
-      this.nextShoot = performance.now() + 7000;
-      this.shoot = null;
-
-      this.sprites = this.createSprites();
-      this.particles = [];
-      this.bgStars = [];
-      this.nebula = [];
-
-      this.resize();
-      this.tick = this.tick.bind(this);
-      requestAnimationFrame(this.tick);
-    }
-
-    createSprites() {
-      const makeStarSprite = (rgb) => {
-        const canvas = document.createElement('canvas');
-        canvas.width = 64;
-        canvas.height = 64;
-        const ctx = canvas.getContext('2d');
-        const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-        gradient.addColorStop(0, `rgba(${rgb}, 1)`);
-        gradient.addColorStop(0.08, `rgba(${rgb}, 0.88)`);
-        gradient.addColorStop(0.25, `rgba(${rgb}, 0.24)`);
-        gradient.addColorStop(0.58, `rgba(${rgb}, 0.055)`);
-        gradient.addColorStop(1, `rgba(${rgb}, 0)`);
-        ctx.fillStyle = gradient;
-        ctx.fillRect(0, 0, 64, 64);
-        return canvas;
-      };
-
-      const makeNebulaSprite = (rgb) => {
-        const canvas = document.createElement('canvas');
-        canvas.width = 256;
-        canvas.height = 256;
-        const ctx = canvas.getContext('2d');
-        const gradient = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
-        gradient.addColorStop(0, `rgba(${rgb}, 0.3)`);
-        gradient.addColorStop(0.24, `rgba(${rgb}, 0.16)`);
-        gradient.addColorStop(0.58, `rgba(${rgb}, 0.045)`);
-        gradient.addColorStop(1, `rgba(${rgb}, 0)`);
-        ctx.fillStyle = gradient;
-        ctx.fillRect(0, 0, 256, 256);
-        return canvas;
-      };
-
-      const core = document.createElement('canvas');
-      core.width = 512;
-      core.height = 512;
-      const coreCtx = core.getContext('2d');
-      const coreGradient = coreCtx.createRadialGradient(256, 256, 0, 256, 256, 256);
-      coreGradient.addColorStop(0, 'rgba(255, 247, 223, 1)');
-      coreGradient.addColorStop(0.055, 'rgba(255, 226, 177, 0.95)');
-      coreGradient.addColorStop(0.16, 'rgba(255, 184, 142, 0.4)');
-      coreGradient.addColorStop(0.34, 'rgba(203, 137, 255, 0.14)');
-      coreGradient.addColorStop(0.62, 'rgba(97, 128, 255, 0.05)');
-      coreGradient.addColorStop(1, 'rgba(70, 100, 255, 0)');
-      coreCtx.fillStyle = coreGradient;
-      coreCtx.fillRect(0, 0, 512, 512);
-
-      const dust = document.createElement('canvas');
-      dust.width = 256;
-      dust.height = 256;
-      const dustCtx = dust.getContext('2d');
-      const dustGradient = dustCtx.createRadialGradient(128, 128, 0, 128, 128, 128);
-      dustGradient.addColorStop(0, 'rgba(0, 0, 0, 0.7)');
-      dustGradient.addColorStop(0.3, 'rgba(0, 0, 0, 0.38)');
-      dustGradient.addColorStop(0.7, 'rgba(0, 0, 0, 0.08)');
-      dustGradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      dustCtx.fillStyle = dustGradient;
-      dustCtx.fillRect(0, 0, 256, 256);
-
-      const disk = document.createElement('canvas');
-      disk.width = 512;
-      disk.height = 512;
-      const diskCtx = disk.getContext('2d');
-      const diskGradient = diskCtx.createRadialGradient(256, 256, 0, 256, 256, 256);
-      diskGradient.addColorStop(0, 'rgba(224, 205, 255, 0.18)');
-      diskGradient.addColorStop(0.22, 'rgba(182, 158, 255, 0.14)');
-      diskGradient.addColorStop(0.46, 'rgba(118, 136, 255, 0.08)');
-      diskGradient.addColorStop(0.7, 'rgba(74, 151, 220, 0.035)');
-      diskGradient.addColorStop(1, 'rgba(60, 100, 220, 0)');
-      diskCtx.fillStyle = diskGradient;
-      diskCtx.fillRect(0, 0, 512, 512);
-
-      // Cached glowing spiral lanes. Stars stay crisp on top, but these soft
-      // bands give the galaxy a continuous, readable grand-design shape.
-      const armGlow = document.createElement('canvas');
-      armGlow.width = 1024;
-      armGlow.height = 1024;
-      const armCtx = armGlow.getContext('2d');
-      armCtx.translate(512, 512);
-      armCtx.globalCompositeOperation = 'lighter';
-      armCtx.lineCap = 'round';
-
-      const traceArm = (arm, radius) => {
-        armCtx.beginPath();
-        for (let step = 0; step <= 90; step += 1) {
-          const t = step / 90;
-          const theta = arm * Math.PI + t * 3.86;
-          const r = 22 + t * radius;
-          const x = Math.cos(theta) * r;
-          const y = Math.sin(theta) * r;
-          if (step === 0) armCtx.moveTo(x, y);
-          else armCtx.lineTo(x, y);
-        }
-      };
-
-      const armPalette = [
-        { base: '168, 191, 255', warm: '255, 190, 210' },
-        { base: '194, 170, 255', warm: '255, 210, 185' }
-      ];
-
-      [0, 1].forEach((arm) => {
-        const palette = armPalette[arm];
-        [
-          { width: 72, alpha: 0.032, blur: 60 },
-          { width: 34, alpha: 0.055, blur: 32 },
-          { width: 12, alpha: 0.1, blur: 14 }
-        ].forEach((pass) => {
-          traceArm(arm, 468);
-          armCtx.lineWidth = pass.width;
-          armCtx.strokeStyle = `rgba(${palette.base}, ${pass.alpha})`;
-          armCtx.shadowBlur = pass.blur;
-          armCtx.shadowColor = `rgba(${palette.base}, ${pass.alpha * 1.7})`;
-          armCtx.stroke();
-        });
-
-        // A warmer inner segment helps the arms emerge from the bulge.
-        traceArm(arm, 190);
-        armCtx.lineWidth = 28;
-        armCtx.strokeStyle = `rgba(${palette.warm}, 0.03)`;
-        armCtx.shadowBlur = 30;
-        armCtx.shadowColor = `rgba(${palette.warm}, 0.08)`;
-        armCtx.stroke();
-
-        // Bright star-forming knots along the lane.
-        for (let knot = 0; knot < 7; knot += 1) {
-          const t = 0.28 + Math.random() * 0.64;
-          const theta = arm * Math.PI + t * 3.86;
-          const r = 30 + t * 450;
-          const x = Math.cos(theta) * r;
-          const y = Math.sin(theta) * r;
-          const radius = 8 + Math.random() * 18;
-          const knotGradient = armCtx.createRadialGradient(x, y, 0, x, y, radius);
-          knotGradient.addColorStop(0, `rgba(${palette.base}, 0.28)`);
-          knotGradient.addColorStop(0.4, `rgba(${palette.base}, 0.09)`);
-          knotGradient.addColorStop(1, `rgba(${palette.base}, 0)`);
-          armCtx.fillStyle = knotGradient;
-          armCtx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
-        }
-      });
-
-      // Soften the cached lanes once, so they read as gas rather than ink.
-      const armGlowSoft = document.createElement('canvas');
-      armGlowSoft.width = 1024;
-      armGlowSoft.height = 1024;
-      const softCtx = armGlowSoft.getContext('2d');
-      softCtx.filter = 'blur(13px)';
-      softCtx.drawImage(armGlow, 0, 0);
-
-      return {
-        stars: {
-          warm: makeStarSprite('255, 239, 207'),
-          rose: makeStarSprite('255, 195, 211'),
-          lavender: makeStarSprite('198, 181, 255'),
-          ice: makeStarSprite('159, 206, 255'),
-          cyan: makeStarSprite('113, 231, 255')
-        },
-        nebulae: {
-          lavender: makeNebulaSprite('169, 134, 255'),
-          rose: makeNebulaSprite('255, 144, 185'),
-          cyan: makeNebulaSprite('95, 227, 255'),
-          amber: makeNebulaSprite('255, 195, 123')
-        },
-        core,
-        dust,
-        disk,
-        armGlow: armGlowSoft
-      };
-    }
-
-    resize() {
-      this.w = window.innerWidth;
-      this.h = window.innerHeight;
-      this.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      this.canvas.width = Math.round(this.w * this.dpr);
-      this.canvas.height = Math.round(this.h * this.dpr);
-      this.canvas.style.width = `${this.w}px`;
-      this.canvas.style.height = `${this.h}px`;
-      this.geo = getGeometry(this.w, this.h);
-      this.radius = this.geo.rx * 1.18;
-      this.squash = clamp(this.geo.ry / this.geo.rx, 0.42, 0.76);
-      this.buildBackground();
-      this.buildGalaxy();
-      this.buildNebulae();
-    }
-
-    buildBackground() {
-      const count = clamp(Math.round((this.w * this.h) / 3300), 130, 420);
-      this.bgStars = Array.from({ length: count }, (_, index) => ({
-        x: Math.random() * this.w,
-        y: Math.random() * this.h,
-        size: Math.random() < 0.88 ? 1 : 1.6,
-        alpha: 0.18 + Math.random() * 0.58,
-        depth: 0.25 + Math.random() * 0.9,
-        phase: Math.random() * TAU,
-        speed: 0.0002 + Math.random() * 0.0011,
-        cross: index < 14
-      }));
-    }
-
-    buildGalaxy() {
-      const count = Math.round(clamp((this.w * this.h) / 380, 1500, 3200));
-      const radius = this.radius;
-      const sprite = (key) => this.sprites.stars[key];
-
-      this.particles = [];
-
-      const push = (x, y, size, alpha, key) => {
-        this.particles.push({
-          x,
-          y,
-          sprite: sprite(key),
-          size,
-          alpha,
-          delay: Math.random() * 0.38,
-          phase: Math.random() * TAU,
-          twinkle: 0.00035 + Math.random() * 0.0017,
-          drift: 0.74 + Math.random() * 0.36
-        });
-      };
-
-      // Central bulge
-      for (let index = 0; index < count * 0.17; index += 1) {
-        const r = Math.pow(Math.random(), 1.5) * radius * 0.28;
-        const theta = Math.random() * TAU;
-        push(
-          Math.cos(theta) * r,
-          Math.sin(theta) * r,
-          0.5 + Math.random() * 1.45,
-          0.26 + Math.random() * 0.44,
-          Math.random() < 0.58 ? 'warm' : 'rose'
-        );
-      }
-
-      // Two broad logarithmic spiral arms.
-      for (let index = 0; index < count * 0.69; index += 1) {
-        const t = Math.pow(Math.random(), 0.78);
-        const r = 34 + t * radius;
-        const arm = Math.floor(Math.random() * 2);
-        const theta = arm * Math.PI + t * 3.86 + gaussian() * 0.16 * (1 - t * 0.2);
-        const spread = gaussian() * (7 + 33 * t);
-        const x = Math.cos(theta) * r + Math.cos(theta + Math.PI / 2) * spread;
-        const y = Math.sin(theta) * r + Math.sin(theta + Math.PI / 2) * spread;
-        const normalized = Math.min(1, Math.hypot(x, y) / radius);
-
-        let key;
-        if (normalized < 0.2) key = Math.random() < 0.5 ? 'warm' : 'rose';
-        else if (normalized < 0.48) key = Math.random() < 0.48 ? 'rose' : 'lavender';
-        else key = Math.random() < 0.42 ? 'ice' : 'cyan';
-
-        push(x, y, 0.45 + Math.random() * 1.55, 0.18 + Math.random() * 0.5, key);
-      }
-
-      // Arm tracers: a small population of brighter, tightly aligned stars
-      // that lets the eye read the spiral even in a still frame.
-      for (let index = 0; index < count * 0.12; index += 1) {
-        const t = 0.12 + Math.pow(Math.random(), 0.82) * 0.87;
-        const r = 46 + t * radius * 0.98;
-        const arm = index % 2;
-        const theta = arm * Math.PI + t * 3.86 + gaussian() * 0.04;
-        const spread = gaussian() * (2 + 9 * t);
-        const x = Math.cos(theta) * r + Math.cos(theta + Math.PI / 2) * spread;
-        const y = Math.sin(theta) * r + Math.sin(theta + Math.PI / 2) * spread;
-        const key = t < 0.32 ? (Math.random() < 0.5 ? 'rose' : 'lavender') : (Math.random() < 0.55 ? 'ice' : 'cyan');
-
-        push(x, y, 0.95 + Math.random() * 2, 0.34 + Math.random() * 0.42, key);
-      }
-
-      // Diffuse inter-arm haze and a faint old-disk population.
-      for (let index = 0; index < count * 0.16; index += 1) {
-        const r = Math.pow(Math.random(), 0.72) * radius * 1.04;
-        const theta = Math.random() * TAU;
-        push(
-          Math.cos(theta) * r,
-          Math.sin(theta) * r,
-          0.3 + Math.random() * 0.9,
-          0.05 + Math.random() * 0.16,
-          Math.random() < 0.55 ? 'lavender' : 'ice'
-        );
-      }
-    }
-
-    buildNebulae() {
-      const radius = this.radius;
-      this.nebula = [
-        {
-          sprite: this.sprites.nebulae.amber,
-          x: 0,
-          y: 0,
-          drawSize: radius * 0.6,
-          alpha: 0.7,
-          phase: 0
-        }
-      ];
-
-      for (let arm = 0; arm < 2; arm += 1) {
-        for (let step = 0; step < 9; step += 1) {
-          const t = 0.14 + step * 0.1;
-          const r = t * radius;
-          const theta = arm * Math.PI + t * 3.86;
-          this.nebula.push({
-            sprite: (arm + step) % 2 === 0 ? this.sprites.nebulae.cyan : this.sprites.nebulae.lavender,
-            x: Math.cos(theta) * r,
-            y: Math.sin(theta) * r,
-            drawSize: radius * (0.43 - 0.16 * t),
-            alpha: 0.16 - 0.07 * t,
-            phase: step * 1.7 + arm
-          });
-        }
-        this.nebula.push({
-          sprite: this.sprites.nebulae.rose,
-          x: Math.cos(arm * Math.PI + 2.3) * radius * 0.42,
-          y: Math.sin(arm * Math.PI + 2.3) * radius * 0.42,
-          drawSize: radius * 0.38,
-          alpha: 0.13,
-          phase: arm + 2.2
-        });
-      }
-
-      // Dark dust lanes are erased from the finished galaxy, not painted on
-      // top, so the CSS starfield continues to show through the gaps.
-      this.dustLanes = [];
-      for (let arm = 0; arm < 2; arm += 1) {
-        for (let step = 0; step < 5; step += 1) {
-          const t = 0.22 + step * 0.16;
-          const r = t * radius * 0.96;
-          const theta = arm * Math.PI + t * 3.86 - 0.16;
-          const spread = gaussian() * 7;
-          this.dustLanes.push({
-            x: Math.cos(theta) * r + Math.cos(theta + Math.PI / 2) * spread,
-            y: Math.sin(theta) * r + Math.sin(theta + Math.PI / 2) * spread,
-            drawSize: radius * (0.19 + 0.05 * t),
-            alpha: 0.18 + 0.05 * Math.sin(step * 1.8)
-          });
-        }
-      }
-    }
-
-    resetReveal() {
-      this.reveal = REDUCED_MOTION ? 1 : 0;
-      this.fastReveal = false;
-      this.spin = 0.4;
-      this.nextShoot = performance.now() + 7000;
-      this.shoot = null;
-    }
-
-    skipReveal() {
-      this.fastReveal = true;
-    }
-
-    tick(now) {
-      const dt = Math.min(42, Math.max(0, now - this.last));
-      this.last = now;
-
-      if (!this.paused) {
-        if (this.reveal < 1) {
-          this.reveal = Math.min(1, this.reveal + dt / (this.fastReveal ? 360 : 3700));
-        }
-
-        if (!REDUCED_MOTION) {
-          this.spin += dt * (0.000016 + (1 - this.reveal) * 0.00019);
-        }
-
-        this.draw(now);
-      }
-
-      requestAnimationFrame(this.tick);
-    }
-
-    draw(now) {
-      const ctx = this.ctx;
-      const { w, h, dpr } = this;
-
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      this.drawBackground(now);
-      this.drawGalaxy(now);
-      this.drawShootingStar(now);
-    }
-
-    drawBackground(now) {
-      if (this.reveal <= 0.001) return;
-
-      const ctx = this.ctx;
-      const p = clamp(this.reveal * 3.2, 0, 1);
-
-      ctx.save();
-      ctx.globalCompositeOperation = 'source-over';
-
-      for (const star of this.bgStars) {
-        const twinkle = 0.56 + 0.44 * Math.sin(now * star.speed + star.phase);
-        const x = star.x;
-        const y = star.y;
-        ctx.globalAlpha = p * star.alpha * twinkle;
-        ctx.fillStyle = star.cross ? 'rgba(235, 242, 255, 1)' : 'rgba(210, 224, 255, 0.9)';
-
-        if (star.cross) {
-          ctx.fillRect(x - 3, y, 6, 0.6);
-          ctx.fillRect(x, y - 3, 0.6, 6);
-        } else {
-          ctx.fillRect(x, y, star.size, star.size);
-        }
-      }
-
-      ctx.restore();
-    }
-
-    drawGalaxy(now) {
-      const reveal = this.reveal;
-      if (reveal <= 0.001) return;
-
-      const ctx = this.ctx;
-      const { cx, cy } = this.geo;
-
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.translate(cx, cy);
-      ctx.scale(1, this.squash);
-      ctx.rotate(this.spin);
-
-      // Faint old disk glow, wider than the arms.
-      const diskSize = this.radius * 2.75;
-      ctx.globalAlpha = reveal * 0.78;
-      ctx.drawImage(this.sprites.disk, -diskSize / 2, -diskSize / 2, diskSize, diskSize);
-
-      // Continuous spiral lanes underneath the point stars.
-      const armGlowSize = this.radius * 2.18;
-      ctx.globalAlpha = reveal * 0.82;
-      ctx.drawImage(this.sprites.armGlow, -armGlowSize / 2, -armGlowSize / 2, armGlowSize, armGlowSize);
-
-      // Soft galactic haze
-      for (const puff of this.nebula) {
-        const alpha = puff.alpha * reveal * (0.76 + 0.24 * Math.sin(now * 0.00008 + (puff.phase || 0)));
-        ctx.globalAlpha = alpha;
-        ctx.drawImage(
-          puff.sprite,
-          puff.x - puff.drawSize / 2,
-          puff.y - puff.drawSize / 2,
-          puff.drawSize,
-          puff.drawSize
-        );
-      }
-
-      // Luminous core
-      const coreSize = this.radius * 0.66;
-      ctx.globalAlpha = reveal * 0.86;
-      ctx.drawImage(this.sprites.core, -coreSize, -coreSize, coreSize * 2, coreSize * 2);
-
-      // Stars condense inward and swirl into place during the overture.
-      for (const star of this.particles) {
-        const local = clamp((reveal - star.delay) / 0.58, 0, 1);
-        if (local <= 0) continue;
-
-        const eased = 1 - Math.pow(1 - local, 3);
-        const stretch = 1 + (1 - eased) * 0.95;
-        const twinkle = 0.66 + 0.34 * Math.sin(now * star.twinkle + star.phase);
-        const alpha = star.alpha * eased * twinkle;
-        if (alpha < 0.008) continue;
-
-        const x = star.x * stretch;
-        const y = star.y * stretch;
-        const diameter = star.size * 8 * (0.62 + 0.38 * eased);
-
-        ctx.globalAlpha = Math.min(0.92, alpha);
-        ctx.drawImage(
-          star.sprite,
-          x - diameter / 2,
-          y - diameter / 2,
-          diameter,
-          diameter
-        );
-      }
-
-      // Erase soft lanes through the arms. Revealing the darker CSS backdrop
-      // between the stars is what gives the spiral its grain and depth.
-      if (this.dustLanes && reveal > 0.55) {
-        ctx.globalCompositeOperation = 'destination-out';
-        for (const lane of this.dustLanes) {
-          const laneAlpha = lane.alpha * clamp((reveal - 0.55) / 0.45, 0, 1);
-          ctx.globalAlpha = laneAlpha;
-          ctx.drawImage(
-            this.sprites.dust,
-            lane.x - lane.drawSize / 2,
-            lane.y - lane.drawSize / 2,
-            lane.drawSize,
-            lane.drawSize
-          );
-        }
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = 1;
-      }
-
-      ctx.restore();
-    }
-
-    drawShootingStar(now) {
-      if (REDUCED_MOTION || this.reveal < 0.8) return;
-
-      const ctx = this.ctx;
-
-      if (!this.shoot && now > this.nextShoot) {
-        this.shoot = {
-          x: this.w * (0.22 + Math.random() * 0.62),
-          y: this.h * (0.08 + Math.random() * 0.26),
-          vx: -(0.34 + Math.random() * 0.22),
-          vy: 0.25 + Math.random() * 0.12,
-          life: 0
-        };
-      }
-
-      if (!this.shoot) return;
-
-      const star = this.shoot;
-      star.life += 0.016;
-      star.x += star.vx * 16;
-      star.y += star.vy * 16;
-
-      if (star.life > 1.08 || star.x < -120 || star.y > this.h + 120) {
-        this.shoot = null;
-        this.nextShoot = now + 5500 + Math.random() * 9000;
-        return;
-      }
-
-      const opacity = Math.sin(clamp(star.life / 1.08, 0, 1) * Math.PI);
-      const tailX = star.x - star.vx * 170;
-      const tailY = star.y - star.vy * 170;
-      const gradient = ctx.createLinearGradient(star.x, star.y, tailX, tailY);
-      gradient.addColorStop(0, `rgba(245, 240, 255, ${0.7 * opacity})`);
-      gradient.addColorStop(0.2, `rgba(197, 219, 255, ${0.28 * opacity})`);
-      gradient.addColorStop(1, 'rgba(197, 219, 255, 0)');
-
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = gradient;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(star.x, star.y);
-      ctx.lineTo(tailX, tailY);
-      ctx.stroke();
-      ctx.fillStyle = `rgba(255, 250, 238, ${0.8 * opacity})`;
-      ctx.beginPath();
-      ctx.arc(star.x, star.y, 1.3, 0, TAU);
-      ctx.fill();
-      ctx.restore();
-    }
-  }
-
-  /* ----------------------------------------------------------
      05. Planet map / route
      ---------------------------------------------------------- */
 
@@ -1404,7 +819,6 @@
   function createPlanetElements() {
     planetsEl.innerHTML = ERAS.map((era, index) => {
       const planet = era.planet;
-      const ring = planet.ring ? '<span class="planet__ring" aria-hidden="true"></span>' : '';
       return `
         <button
           class="planet planet--${era.id}"
@@ -1426,11 +840,7 @@
           <span class="planet__visual" aria-hidden="true">
             <span class="planet__float">
               <span class="planet__halo"></span>
-              <span class="planet__body">
-                <span class="planet__surface"></span>
-                <span class="planet__motif"></span>
-              </span>
-              ${ring}
+              <span class="planet__body"></span>
             </span>
             <span class="planet__satellite"></span>
           </span>
@@ -1450,7 +860,9 @@
         const era = ERAS.find((item) => item.id === element.dataset.era);
         if (!era) return;
 
-        if (window.MusicUniverse && typeof window.MusicUniverse.openWorld === 'function') {
+        if (window.MusicUniverse?.atlas) {
+          window.MusicUniverse.atlas.open(Number(element.dataset.index));
+        } else if (window.MusicUniverse && typeof window.MusicUniverse.openWorld === 'function') {
           window.MusicUniverse.openWorld(era.id, element);
         } else {
           openEra(era.id, element);
@@ -2057,7 +1469,7 @@
      ---------------------------------------------------------- */
 
   const canvas = $('#galaxyCanvas');
-  const scene = new GalaxyScene(canvas);
+  const scene = new Starfield(canvas, 'art', getGeometry);
 
   createPlanetElements();
   layoutScene();
