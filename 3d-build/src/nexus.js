@@ -1488,7 +1488,7 @@ function onPointerUp(event) {
     if (wasCore) {
       triggerPulse();
       clearTimeout(coreClick);
-      coreClick=setTimeout(()=>location.assign('studio.html'),330);
+      coreClick=setTimeout(travelToStudio,290);
     }
   }
   if (event.pointerId !== undefined) dom.canvas.releasePointerCapture?.(event.pointerId);
@@ -1512,7 +1512,8 @@ function onKeyDown(event) {
     toggleGuide();
     return;
   }
-  if (event.key === '4') { location.assign('studio.html'); return; }
+  if(state.warping)return;
+  if (event.key === '4') { travelToStudio(); return; }
   if (event.key === '1' || event.key === '2' || event.key === '3') {
     const node = nodes[Number(event.key) - 1];
     if (node) warpToNode(node);
@@ -1595,16 +1596,57 @@ function triggerExplosion(force = 1) {
    Warp navigation
    ---------------------------------------------------------- */
 
+let portal;
+function travelToStudio(){
+  if(state.warping) return;
+  clearTimeout(coreClick);
+  if(REDUCED || !state.ready){ location.assign('studio.html'); return; }
+  state.warping=true;
+  document.body.classList.add('is-warping');
+  closeGuide();
+  announce('飛往創聲星');
+  if(audioEngine?.on)audioEngine.fadeOut(1.1);
+  const origin=camera.position.clone();
+  const focus=coreGroup.getWorldPosition(new THREE.Vector3());
+  const destination=origin.clone().sub(focus).normalize().multiplyScalar(.95).add(focus);
+  portal=Passage.launch({
+    id:'studio',name:'創聲星',duration:1580,to:.62,
+    update(t){
+      camera.position.lerpVectors(origin,destination,easeOutCubic(t));
+      camera.lookAt(focus);
+      finalUniforms.uWarp.value=Math.sin(t*Math.PI*.5);
+    },
+    finish(skip){
+      location.assign('studio.html?entry='+(skip?'skip':'flight'));
+    }
+  });
+}
+
+document.querySelector('.create-link').addEventListener('click',e=>{
+  if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+  e.preventDefault();
+  travelToStudio();
+});
+window.addEventListener('pageshow',event=>{
+  if(!event.persisted||!state.warping)return;
+  portal?.cancel();
+  state.warping=false;
+  document.body.classList.remove('is-warping');
+  finalUniforms.uWarp.value=0;
+  camera.fov=innerWidth<=760?46:38;
+  camera.updateProjectionMatrix();
+  resetView();
+  updateCamera(1);
+});
+
 function warpToNode(node) {
   if (!node || state.warping || !state.ready) return;
   state.warping = true;
   state.activeNode = node;
   document.body.classList.add('is-warping');
-  if (dom.warpFlash) {
-    dom.warpFlash.classList.remove('is-active');
-    void dom.warpFlash.offsetWidth;
-    dom.warpFlash.classList.add('is-active');
-  }
+  clearTimeout(coreClick);
+  portal=Passage.launch({id:node.data.id==='pop'?'popular':node.data.id,
+    name:node.data.title,color:node.data.accent,duration:1460,to:.88});
   announce(`正在前往宇宙 ${node.data.numeral}，${node.data.title}`);
   if (audioEngine && audioEngine.on) audioEngine.fadeOut(0.9);
 

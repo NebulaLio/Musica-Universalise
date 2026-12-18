@@ -3,47 +3,116 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#020b12">
+  <meta name="theme-color" content="#040b10">
   <title>創聲星 · 潮汐之間</title>
   <link rel="icon" href="data:,">
+  <link rel="preload" href="assets/studio-tide.webp" as="image">
   <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="passage.css">
+  <script src="passage.js"></script>
   <script src="tides.js" defer></script>
   <script src="studio.js" defer></script>
 </head>
 <body>
+  <div class="stage-art" aria-hidden="true">
+    <div class="scene current"></div><div class="scene"></div><div class="scene"></div>
+    <canvas id="sky"></canvas>
+  </div>
   <header>
-    <a href="index.html?fast=1">←　返回主宇宙</a>
-    <span>MUSICA UNIVERSALIS　 /　創聲星</span>
-    <div class="save">
-      <button id="midi">下載 MIDI　↓</button>
-    <button id="reset">還原原曲　↻</button>
+    <a href="index.html?fast=1" id="back">←　返回主宇宙</a>
+    <div class="brand">
+      <svg viewBox="0 0 42 42" aria-hidden="true"><circle cx="21" cy="21" r="12"/><ellipse cx="21" cy="21" rx="20" ry="6" transform="rotate(-32 21 21)"/><path d="M15 19v5m4-9v12m4-10v8m4-6v3"/></svg>
+      創聲星 <small>STUDIO</small>
     </div>
+    <nav>
+      <button id="shelf">作品集</button>
+      <button id="save">儲存</button>
+      <button id="midi">下載 MIDI　↓</button>
+    </nav>
   </header>
   <main>
-    <section class="record" aria-label="環形樂譜">
-      <canvas aria-hidden="true"></canvas>
-      <button id="start" aria-label="播放" aria-pressed="false">
-        <span>▶</span><small>播放</small>
-      </button>
+    <section class="hero">
+      <div class="identity">
+        <div class="eyebrow"><span id="scene-index"></span><span id="english"></span></div>
+        <h1>潮汐之間</h1>
+        <p id="story"></p>
+        <div class="venues" aria-label="演奏場景與樂曲">
+          <button data-id="0"><i></i>潮汐露臺</button>
+          <button data-id="1"><i></i>月下花園</button>
+          <button data-id="2"><i></i>日出樂廳</button>
+        </div>
+      </div>
+      <button id="show" aria-pressed="false">⛶　展演模式</button>
+      <canvas id="rings" hidden aria-hidden="true"></canvas>
     </section>
-    <section class="console">
-      <p class="tag">BETWEEN TIDES　 /　原創樂曲</p>
-      <h1>潮汐之間</h1>
-      <p>每道星環是一個聲部。試著先留下琴聲，再讓弦樂和鼓點一層一層加入。</p>
-      <div class="tracks" aria-label="切換聲部"></div>
-      <div class="tempo">
-        <label for="bpm">速度</label>
-        <input id="bpm" type="range" min="56" max="116" value="76" step="1">
-        <output for="bpm">76 BPM</output>
+    <section class="desk" aria-label="樂曲工作區">
+      <div class="transport">
+        <div class="player">
+          <button id="rewind" title="回到開頭" aria-label="回到開頭"><svg viewBox="0 0 24 24"><path d="M4 5v14m15-14L8 12l11 7Z"/></svg></button>
+          <button id="start" aria-label="播放" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6 3v18l14-9Z"/></svg></button>
+          <button id="loop" aria-pressed="false" title="循環目前小節" aria-label="循環目前小節"><svg viewBox="0 0 24 24"><path d="M16 2l4 4-4 4M20 6H7a5 5 0 0 0-5 5m6 11-4-4 4-4m-4 4h13a5 5 0 0 0 5-5"/></svg></button>
+          <div class="counter"><strong id="position">01</strong><span> / 16</span><small id="clock">00:00</small></div>
+        </div>
+        <div class="tempo">
+          <output for="bpm">76 BPM</output>
+          <input id="bpm" type="range" min="56" max="116" value="76" step="1" aria-label="每分鐘拍數">
+        </div>
+        <div class="modes">
+          <button id="mix" aria-pressed="true">混音台</button>
+          <button id="compose" aria-pressed="false">旋律編輯</button>
+        </div>
+        <button id="reset" title="還原當前樂曲">↺　還原原曲</button>
       </div>
-      <div class="variants">
-        <button data-mix="11000" data-tempo="64">月下琴聲</button>
-        <button data-mix="01110" data-tempo="76">弦樂潮汐</button>
-        <button data-mix="11111" data-tempo="96">日出合奏</button>
+      <div class="work">
+        <div class="arranger">
+          <div class="track-label">聲部　/　S 獨奏</div>
+          <div class="bars" aria-label="選擇小節"></div>
+          <div class="tracks" aria-label="五個聲部"></div>
+          <div class="score"><canvas id="notes" aria-hidden="true"></canvas>
+            <div id="seeker"></div><i id="head"></i>
+          </div>
+        </div>
+        <div class="editing" hidden>
+          <div class="edit-info">
+            <div class="page">
+              <button id="prev" aria-label="上一小節">‹</button>
+              <span id="measure"></span>
+              <button id="next" aria-label="下一小節">›</button>
+            </div>
+            <p>點格子寫入鋼片琴旋律，再點一次清除。按循環鍵重聽這一小節。</p>
+            <div><button id="undo">復原</button><button id="clear">清空小節</button></div>
+          </div>
+          <div class="piano" aria-label="八分音符旋律編輯器"></div>
+        </div>
+        <footer>
+          <div class="variants">
+            <span>快速配器</span>
+            <button data-mix="11000" data-tempo="64">月下琴聲</button>
+            <button data-mix="01110" data-tempo="76">弦樂潮汐</button>
+            <button data-mix="11111" data-tempo="96">日出合奏</button>
+          </div>
+          <span id="tip">點音符軌道跳轉　·　空白鍵播放</span>
+        </footer>
       </div>
-      <div class="bars" aria-label="選擇起始小節"></div>
-      <div class="status"><span id="position">01 / 16</span><span>選取小節，從這裡播放</span></div>
     </section>
   </main>
+  <dialog id="library" aria-labelledby="library-title">
+    <button class="close" aria-label="關閉">×</button>
+    <h2 id="library-title">我的作品集</h2>
+    <p>作品保存在這台裝置的瀏覽器裡。</p>
+    <form id="version">
+      <input maxlength="36" aria-label="作品名稱" required>
+      <button type="submit">儲存新版本</button>
+    </form>
+    <div id="versions"></div>
+  </dialog>
+  <div role="status" id="toast"></div>
+  <script>
+    const entry=new URLSearchParams(location.search).get('entry');
+    if(entry!=='skip') Passage.launch({
+      name:'創聲星',id:'studio',from:entry==='flight' ? .62 : 0,
+      duration:entry==='flight'?970:1800,finish:()=>{}
+    });
+  </script>
 </body>
 </html>

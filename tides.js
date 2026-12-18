@@ -41,6 +41,70 @@
   const midi = key => 440*2**((key-69)/12);
   let context, master, voices, timeout, origin, step, beat, key, playing=false;
   const enabled = names.map(()=>true);
+  // The studio keeps an independent score for each stage. Visits default to
+  // the original arrangement unless the studio explicitly switches pieces.
+  const scores=[
+    {melody,harmony,rhythm:[0,3,4,7],piano:[1,0,2,3,0,2,1,0]},
+    {
+      melody:[
+        [81,0,76,0,0,72,0,0],[74,0,0,76,0,0,69,0],
+        [71,0,72,0,74,0,0,0],[69,0,0,0,0,64,67,0],
+        [76,0,0,79,0,0,74,0],[72,0,0,71,0,0,69,0],
+        [67,0,0,0,74,0,71,0],[76,0,0,0,0,0,0,0],
+        [79,0,81,0,0,79,76,0],[77,0,0,76,0,0,72,0],
+        [74,0,76,0,79,0,0,0],[71,0,0,0,0,0,67,0],
+        [69,0,0,72,0,0,76,0],[74,0,0,71,0,0,67,0],
+        [64,0,67,0,71,0,72,0],[69,0,0,0,0,0,0,0]
+      ],
+      harmony:[
+        [45,52,60,64],[41,53,57,62],[43,55,59,62],[45,52,57,60],
+        [36,55,60,64],[41,53,57,60],[43,55,59,62],[40,52,55,59],
+        [45,57,60,64],[41,53,57,60],[38,53,57,62],[43,55,59,62],
+        [41,53,57,60],[43,55,59,62],[40,52,55,59],[45,52,57,60]
+      ],rhythm:[0,4],piano:[1,2,3,0,2,1,0,3]
+    },
+    {
+      melody:[
+        [60,67,0,69,0,67,64,0],[65,69,72,0,74,0,72,0],
+        [67,71,0,74,0,71,67,0],[72,0,0,67,64,0,67,0],
+        [69,72,0,76,0,72,69,0],[65,69,72,77,0,76,72,0],
+        [74,0,71,67,74,0,79,0],[76,0,0,72,0,67,69,71],
+        [72,76,79,0,81,0,79,76],[77,0,72,69,77,0,76,72],
+        [74,77,0,81,0,77,74,0],[79,0,74,71,67,0,69,71],
+        [72,76,0,79,0,76,72,0],[77,0,72,69,65,69,72,0],
+        [67,71,74,0,79,0,74,71],[72,0,0,0,0,0,0,0]
+      ],
+      harmony:[
+        [36,52,55,60],[41,53,57,60],[43,55,59,62],[36,55,60,64],
+        [45,52,57,60],[41,53,57,60],[43,55,59,62],[36,55,60,64],
+        [45,57,60,64],[41,53,57,60],[38,53,57,62],[43,55,59,62],
+        [36,55,60,64],[41,53,57,60],[43,55,59,62],[36,55,60,64]
+      ],rhythm:[0,2,3,4,6,7],piano:[1,0,3,2,0,1,2,3]
+    }
+  ];
+  const levels=names.map(()=>.8);
+  let piece=scores[0],lead=piece.melody.flat(),loop=null,firstStep=0;
+  function arrange(index,edits){
+    piece=scores[index];
+    lead=edits?edits.slice():piece.melody.flat();
+  }
+  function amplitude(lane,bar){
+    const v=velocity[lane][bar>>2];
+    if(lane===4 && piece!==scores[0])return piece===scores[2] ? .64 : .31;
+    return v;
+  }
+  function volume(lane,value){
+    levels[lane]=Math.max(0,Math.min(1,value));
+    if(playing) voices[lane].gain.setTargetAtTime(enabled[lane]?levels[lane]/.8:0,context.currentTime,.035);
+  }
+  function mapped(n){return loop===null?n%128:loop*8+n%8;}
+  function editNote(step,pitch){
+    lead[step]=pitch;
+    if(!pitch)return;
+    init();
+    context.resume();
+    voice(0,pitch,context.currentTime+.01,.28,.76,master);
+  }
   function init() {
     if (context) return;
     const ac = context = new AudioContext();
@@ -66,7 +130,7 @@
     wet.gain.value=.27;
     master.connect(room).connect(wet).connect(limit);
   }
-  function voice(lane, pitch, start, duration, strength=1) {
+  function voice(lane, pitch, start, duration, strength=1,output=voices[lane]) {
     const ac=context;
     const level=[.083,.055,.034,.072,.064][lane]*strength;
     const envelope=ac.createGain();
@@ -81,7 +145,7 @@
       envelope.gain.linearRampToValueAtTime(level*.78,start+duration);
       envelope.gain.exponentialRampToValueAtTime(.0001,off);
     }
-    envelope.connect(voices[lane]);
+    envelope.connect(output);
     const spectrum=[
       [[1,1],[2.001,.3],[3.98,.09]], [[1,1],[2.005,.32],[3.01,.09]],
       [[.997,.66],[1.003,.63],[2,.19],[3,.08]], [[1,1],[2,.29],[3,.11]],
@@ -100,18 +164,18 @@
   }
   function scheduleNote(n,t) {
     const bar=Math.floor(n/8)%16, pos=n%8;
-    const [bass,a,b,c]=harmony[bar];
-    const levels=velocity.map(row=>row[Math.floor(bar/4)]);
-    const lead=melody[bar][pos];
-    if (lead) voice(0,lead+key,t,beat*.55,levels[0]);
-    const piano=[a,0,b,c,0,b,a,0][pos];
+    const [bass,,,c]=piece.harmony[bar];
+    const levels=velocity.map((_,lane)=>amplitude(lane,bar));
+    const note=noteAt(0,n);
+    if (note) voice(0,note+key,t,beat*.55,levels[0]);
+    const piano=noteAt(1,n);
     if (piano) voice(1,piano+key,t+.013,beat*.66,levels[1]*(pos%2?.76:1));
     if (!pos) {
-      voice(2,b+key,t,beat*7.7,levels[2]);
+      voice(2,noteAt(2,n)+key,t,beat*7.7,levels[2]);
       voice(2,c+key,t+.05,beat*7.7,levels[2]);
       voice(3,bass+key,t,beat*6,levels[3]);
     }
-    if (levels[4] && [0,3,4,7].includes(pos)) {
+    if (noteAt(4,n)) {
       voice(4,pos===0?47:pos===4?57:88,t,.08,levels[4]*(pos%2?.21:1));
     }
   }
@@ -119,7 +183,7 @@
     if (!playing) return;
     step=Math.max(step,Math.ceil((context.currentTime-origin)/beat));
     while (origin+step*beat < context.currentTime+.22) {
-      scheduleNote(step,origin+step*beat);
+      scheduleNote(mapped(step),origin+step*beat);
       step++;
     }
     timeout=setTimeout(plan,55);
@@ -138,11 +202,11 @@
     context.resume();
     key=shift;
     beat=30/bpm;
-    step=bar*8;
+    step=firstStep=bar*8;
     origin=context.currentTime+.055-step*beat;
     voices=names.map((_,i)=>{
       const gain=context.createGain(), pan=context.createStereoPanner();
-      gain.gain.value=enabled[i]?1:0;
+      gain.gain.value=enabled[i]?levels[i]/.8:0;
       pan.pan.value=[.18,-.28,.24,-.08,0][i];
       gain.connect(pan).connect(master);
       return gain;
@@ -152,19 +216,19 @@
   }
   function toggle(i) {
     enabled[i]=!enabled[i];
-    if (playing) voices[i].gain.setTargetAtTime(enabled[i]?1:0,context.currentTime,.035);
+    if (playing) voices[i].gain.setTargetAtTime(enabled[i]?levels[i]/.8:0,context.currentTime,.035);
     return enabled[i];
   }
   // Expose note onsets for the circular score, in eighth-note units.
   function noteAt(lane,n){
     const bar=Math.floor(n/8)%16, p=n%8;
-    const [bass,a,b,c]=harmony[bar];
-    if(!velocity[lane][Math.floor(bar/4)])return 0;
-    return [melody[bar][p],[a,0,b,c,0,b,a,0][p],p?0:b,p?0:bass,[0,3,4,7].includes(p)?47:0][lane];
+    const chord=piece.harmony[bar];
+    if(!amplitude(lane,bar))return 0;
+    return [lead[n],piece.piano[p]?chord[piece.piano[p]]:0,p?0:chord[2],p?0:chord[0],piece.rhythm.includes(p)?47:0][lane];
   }
   // A short call or reply, harmonized to the current bar.
   function signal(lane,reply,bar) {
-    const [bass,a,b,c]=harmony[bar];
+    const [bass,a,b,c]=piece.harmony[bar];
     const chord=[[a+12,b+12,c+12],[a,b,c],[b,c,a+12],[bass,bass+7,bass+12],[47,69,53]][lane];
     if(reply) chord.reverse();
     for(let i=0;i<3;i++){
@@ -193,16 +257,16 @@
       data.push(...delta(128*240-tick),255,47,0);
       tracks.push([...text('MTrk'),...bytes(data.length,4),...data]);
     }
-    track('Between Tides',[[0,255,81,3,...bytes(Math.round(60000000/bpm),3)],[0,255,88,4,4,2,24,8]]);
+    track(['Between Tides','Moon Garden','Daybreak'][scores.indexOf(piece)],[[0,255,81,3,...bytes(Math.round(60000000/bpm),3)],[0,255,88,4,4,2,24,8]]);
     ['Celesta','Felt piano','Chamber strings','Cello','Soft pulse'].forEach((name,i)=>{
-      if(!enabled[i])return;
+      if(!enabled[i] || !levels[i])return;
       const channel=i===4?9:i;
       const events=[[0,192+channel,[8,0,48,42,0][i]]];
       for(let n=0;n<128;n++){
         const pitch=noteAt(i,n);
         if(!pitch)continue;
-        const notes=i===2?[pitch,harmony[n>>3][3]]:i===4?[[36,0,0,42,38,0,0,42][n%8]]:[pitch];
-        const v=Math.round(velocity[i][n>>5]*[86,70,56,75,62][i]);
+        const notes=i===2?[pitch,piece.harmony[n>>3][3]]:i===4?[[36,42,42,42,38,42,42,42][n%8]]:[pitch];
+        const v=Math.max(1,Math.round(amplitude(i,n>>3)*[86,70,56,75,62][i]*levels[i]/.8));
         let len=1;
         while(n+len<128 && !noteAt(i,n+len) && (n+len)%8)len++;
         const duration=i===4?80:i===3?1440:len*240-12;
@@ -213,8 +277,11 @@
     return new Uint8Array([...text('MThd'),0,0,0,6,0,1,...bytes(tracks.length,2),1,224,...tracks.flat()]);
   }
   window.Tides={names,enabled,play,stop,toggle,noteAt,signal,midiFile,
+    levels,volume,arrange,editNote,
+    get melody(){return lead.slice();},
+    set loopBar(bar){loop=bar;},
     get playing(){return playing;},
-    get step(){return playing?Math.max(0,(context.currentTime-origin)/beat)%128:0;}
+    get step(){return playing?mapped(Math.max(firstStep,(context.currentTime-origin)/beat)):0;}
   };
   document.addEventListener('visibilitychange',()=>{ if(document.hidden) stop(); });
   window.addEventListener('pagehide',stop);

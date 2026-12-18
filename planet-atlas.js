@@ -211,13 +211,14 @@
         {transform:(base==='none'?'':base+' ')+'translate('+dx+'px,'+dy+'px) scale('+small.width/large.width+')'},
         {transform:base}
       ];
-      const duration=reverse?710:890;
+      const duration=reverse?710:1450;
+      if(!reverse)this.transit=Passage.launch({...this.world,color:this.world.accent,parent:this.el,duration});
       const options={duration,easing:'cubic-bezier(.22,.68,.2,1)',fill:'both'};
       const anim=globe.animate(reverse?frames.reverse():frames,options);
       const items=[...this.el.querySelectorAll('.atlas-nodes,.atlas-head,.atlas-place,.atlas-title,.atlas-compass')];
       const fade=reverse?[{opacity:1},{opacity:0}]:[{opacity:0},{opacity:1}];
       this.moves=[anim,this.find('.atlas-sky').animate(fade,options),
-        ...items.map(el=>el.animate(fade,{duration:reverse?160:340,delay:reverse?0:480,fill:'both'}))];
+        ...items.map(el=>el.animate(fade,{duration:reverse?160:340,delay:reverse?0:1000,fill:'both'}))];
       if(reverse) {
         planet.classList.add('landing');
         document.body.classList.add('returning-chart');
@@ -235,6 +236,7 @@
     }
 
     cancelFlight() {
+      this.transit?.cancel();
       this.switchAnim?.cancel();
       cancelAnimationFrame(this.unwind);
       this.moves?.forEach(a=>a.cancel());
@@ -245,7 +247,10 @@
       if(this.closing) return;
       this.cancelFlight();
       this.display((this.index+delta+7)%7,0);
-      if(!reduced)this.switchAnim=this.globe.animate([{opacity:.5,scale:.94},{opacity:1,scale:1}],{duration:390});
+      if(!reduced){
+        this.transit=Passage.launch({...this.world,color:this.world.accent,parent:this.el,duration:960});
+        this.switchAnim=this.globe.animate([{opacity:.08,scale:.67},{opacity:1,scale:1}],{duration:900});
+      }
     }
 
     display(index,site,returning=false) {

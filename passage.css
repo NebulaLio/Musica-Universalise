@@ -1,0 +1,26 @@
+.passage {
+  position:fixed;inset:0;z-index:100000;isolation:isolate;overflow:hidden;
+  display:grid;place-items:center;pointer-events:none;user-select:none;
+}
+.passage canvas {position:absolute;inset:0;width:100%;height:100%}
+.passage-type {
+  position:relative;display:grid;justify-items:center;gap:1em;text-align:center;
+  color:#fff7e8;text-shadow:0 0 18px #020512,0 0 4px #000,0 0 42px #000;
+}
+.passage-type small {
+  font:clamp(12px,1.5vmin,30px) "Microsoft JhengHei",sans-serif;
+  letter-spacing:.48em;color:var(--glint);margin-right:-.48em;
+}
+.passage-type strong {
+  font:400 clamp(28px,6.5vmin,134px)/1.24 "Noto Serif TC","PMingLiU",serif;
+  letter-spacing:.18em;margin-right:-.18em;
+}
+.passage button {
+  position:absolute;bottom:5%;right:4%;cursor:pointer!important;pointer-events:auto;
+  color:white;background:#08091499;border:1px solid #fff4;padding:.8em 1.25em;
+  font:clamp(13px,1vw,31px) "Microsoft JhengHei",sans-serif;letter-spacing:.1em;
+}
+body.is-warping .custom-cursor {opacity:0}
+
+
+.passage[data-route="studio"] {pointer-events:auto;touch-action:none}
