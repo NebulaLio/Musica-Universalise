@@ -47,8 +47,8 @@ const $ = (s, scope = document) => scope.querySelector(s);
 const $$ = (s, scope = document) => [...scope.querySelectorAll(s)];
 
 const SUN_DIR = new THREE.Vector3(0.82, 0.36, 0.44).normalize();
-const CORE_TILT_X = 0.5;
-const CORE_TILT_Z = -0.3;
+const CORE_TILT_X = 0.28;
+const CORE_TILT_Z = -0.15;
 
 const UNIVERSES = [
   {
@@ -160,8 +160,7 @@ const state = {
   targetDistance: IS_MOBILE ? 14.2 : 11.4,
   distance: 18.5,
   lastInteraction: 0,
-  coreSpin: new THREE.Vector2(),
-  coreRotation: new THREE.Vector2(),
+  coreSpin: 0,
   stretch: 0,
   stretchTarget: 0,
   explode: 0,
@@ -674,7 +673,7 @@ function bakeNebula() {
 
 function createCore() {
   coreGroup = new THREE.Group();
-  coreGroup.rotation.order = 'YXZ';
+  coreGroup.rotation.set(CORE_TILT_X, 0, CORE_TILT_Z, 'ZXY');
   world.add(coreGroup);
 
   corePlanet = createPlanet({
@@ -929,6 +928,7 @@ function createNodeGeometry(node) {
         seed: 3.1
       }
     });
+    planet.group.rotation.set(0.17, 0, 0.12, "ZXY");
     group.add(planet.group);
     group.userData.main = planet.mesh;
     group.userData.planet = planet;
@@ -1386,8 +1386,8 @@ function onPointerMove(event) {
       state.targetYaw -= dx * 0.0034;
       state.targetPitch = clamp(state.targetPitch + dy * 0.0026, -0.65, 0.62);
     } else if (state.dragMode === 'core') {
-      state.coreSpin.y += dx * 0.006;
-      state.coreSpin.x += dy * 0.0045;
+      corePlanet.mesh.rotation.y += dx * 0.006;
+      state.coreSpin = clamp(dx * 0.055, -1.2, 1.2);
       if (event.shiftKey) {
         state.stretchTarget = clamp(state.stretchTarget - dy * 0.004, -0.42, 0.52);
       }
@@ -1550,7 +1550,8 @@ function resetView() {
   state.targetYaw = 0;
   state.targetPitch = 0.12;
   state.targetDistance = IS_MOBILE ? 14.2 : 11.4;
-  state.coreSpin.set(0, 0);
+  state.coreSpin = 0;
+  corePlanet.mesh.rotation.y = 0;
   state.stretchTarget = 0;
   state.lastInteraction = state.elapsed;
   if (state.activeNode) setHoverNode(null);
@@ -1609,8 +1610,8 @@ function travelToStudio(){
   const origin=camera.position.clone();
   const focus=coreGroup.getWorldPosition(new THREE.Vector3());
   const destination=origin.clone().sub(focus).normalize().multiplyScalar(.95).add(focus);
-  portal=Passage.launch({
-    id:'studio',name:'創聲星',duration:1580,to:.62,
+  portal=Passage.depart({
+    id:'studio',name:'創聲星',duration:1580,
     update(t){
       camera.position.lerpVectors(origin,destination,easeOutCubic(t));
       camera.lookAt(focus);
@@ -1645,8 +1646,6 @@ function warpToNode(node) {
   state.activeNode = node;
   document.body.classList.add('is-warping');
   clearTimeout(coreClick);
-  portal=Passage.launch({id:node.data.id==='pop'?'popular':node.data.id,
-    name:node.data.title,color:node.data.accent,duration:1460,to:.88});
   announce(`正在前往宇宙 ${node.data.numeral}，${node.data.title}`);
   if (audioEngine && audioEngine.on) audioEngine.fadeOut(0.9);
 
@@ -1660,32 +1659,25 @@ function warpToNode(node) {
     });
   }
 
-  const duration = REDUCED ? 260 : 1450;
-  const start = performance.now();
   const startPosition = camera.position.clone();
   const nodeWorld = node.group.getWorldPosition(new THREE.Vector3());
   const targetPosition = nodeWorld.clone().add(
     camera.position.clone().sub(nodeWorld).normalize().multiplyScalar(1.45)
   ).add(new THREE.Vector3(0, 0.08, 0.25));
 
-  function step(now) {
-    const t = clamp((now - start) / duration, 0, 1);
-    const eased = easeOutCubic(t);
-    if (!REDUCED) {
+  const initialFov = camera.fov;
+  portal = Passage.depart({
+    id: node.data.id === 'pop' ? 'popular' : node.data.id,
+    name: node.data.title, href: node.data.href, duration: 1450,
+    update(t) {
+      const eased = easeOutCubic(t);
       camera.position.lerpVectors(startPosition, targetPosition, eased);
       camera.lookAt(nodeWorld);
-      camera.fov = lerp(camera.fov, 54, eased);
+      camera.fov = lerp(initialFov, 54, eased);
       camera.updateProjectionMatrix();
       finalUniforms.uWarp.value = eased;
-      node.group.scale.setScalar(lerp(1, 1.7, eased));
     }
-    if (t < 1) {
-      requestAnimationFrame(step);
-    } else {
-      window.location.href = node.data.href;
-    }
-  }
-  requestAnimationFrame(step);
+  });
 }
 
 /* ------------------------------------------------------------
@@ -2103,6 +2095,12 @@ function updateCore(dt) {
   state.coreHover = damp(state.coreHover, hover, 5, dt);
   state.stretch = damp(state.stretch, state.stretchTarget, 5.5, dt);
 
+  // Turn the sphere inside its equatorial frame. The rings, polar axis and
+  // day/night terminator must keep the same orientation during a drag.
+  if (!REDUCED && state.dragMode !== 'core') {
+    state.coreSpin *= Math.exp(-4.5 * dt);
+    corePlanet.mesh.rotation.y += (0.032 + state.coreSpin) * dt;
+  }
   corePlanet.update(state.elapsed, SUN_DIR, camera, {
     hover: state.coreHover,
     explode: state.explode,
@@ -2112,23 +2110,7 @@ function updateCore(dt) {
 
   coreShards.update(state.elapsed, state.explode, state.coreHover);
 
-  if (!state.dragging && !REDUCED) {
-    state.coreSpin.x *= 0.94;
-    state.coreSpin.y *= 0.94;
-    state.coreRotation.x += state.coreSpin.x * dt;
-    state.coreRotation.y += state.coreSpin.y * dt;
-    coreGroup.rotation.x = state.coreRotation.x + CORE_TILT_X;
-    coreGroup.rotation.y = state.coreRotation.y + state.elapsed * 0.032;
-    coreGroup.rotation.z = CORE_TILT_Z + Math.sin(state.elapsed * 0.11) * 0.045;
-  } else {
-    state.coreRotation.x += state.coreSpin.x * dt;
-    state.coreRotation.y += state.coreSpin.y * dt;
-    coreGroup.rotation.x = state.coreRotation.x + CORE_TILT_X;
-    coreGroup.rotation.y = state.coreRotation.y;
-    coreGroup.rotation.z = CORE_TILT_Z;
-  }
-
-  coreGroup.userData.seam.rotation.y -= dt * 0.018;
+  coreGroup.userData.seam.rotation.y = corePlanet.mesh.rotation.y;
   coreGroup.userData.goldHalo.material.opacity = 0.05 + state.audio * 0.03;
 
   coreGroup.userData.shafts.forEach((material) => {
@@ -2167,8 +2149,9 @@ function updateNodes(dt) {
     const base = group.userData.basePosition || new THREE.Vector3(data.desktop[0], data.desktop[1], data.desktop[2]);
     const bob = Math.sin(state.elapsed * 0.55 + group.userData.phase) * 0.07;
     group.position.set(base.x, base.y + bob, base.z);
-    group.rotation.y += dt * (data.kind === 'orb' ? 0.11 : 0.08);
-    group.rotation.x = Math.sin(state.elapsed * 0.18 + group.userData.phase) * 0.07;
+    if (group.userData.planet) {
+      if (!REDUCED) group.userData.planet.mesh.rotation.y += dt * 0.048;
+    } else if (!REDUCED) group.rotation.y += dt * 0.065;
 
     const targetScale = (state.activeNode === node ? 1.06 : .93) * (group.userData.factor || 1);
     group.scale.x = damp(group.scale.x, targetScale, 4.5, dt);
@@ -2181,18 +2164,10 @@ function updateNodes(dt) {
     group.userData.ringGlow.material.opacity = 0.045 + group.userData.hover * 0.08;
     group.userData.light.intensity = 0.5 + group.userData.hover * 0.7 + state.audio * 0.6;
 
-    if (group.userData.main) {
-      group.userData.main.position.y = Math.sin(state.elapsed * 0.7 + group.userData.phase) * 0.02;
+    if (!REDUCED && group.userData.wire) {
+      group.userData.wire.rotation.y += dt * (data.kind === 'lattice' ? -0.095 : 0.04);
     }
-    if (group.userData.wire) {
-      if (data.kind === 'lattice') group.userData.wire.rotation.y -= dt * 0.18;
-      else if (data.kind === 'orb') group.userData.wire.rotation.z += dt * 0.12;
-      else group.userData.wire.rotation.y += dt * 0.1;
-    }
-    if (group.userData.inner) {
-      group.userData.inner.rotation.x += dt * 0.5;
-      group.userData.inner.rotation.y -= dt * 0.4;
-    }
+    if (!REDUCED && group.userData.inner) group.userData.inner.rotation.y -= dt * 0.12;
     if (group.userData.crystal) {
       const u = group.userData.crystal.uniforms;
       u.uTime.value = state.elapsed;
@@ -2307,7 +2282,7 @@ function updateUI(dt) {
 
 function animate() {
   requestAnimationFrame(animate);
-  if (document.hidden || state.paused) {
+  if (document.hidden || state.paused || (state.warping && document.body.classList.contains('in-passage'))) {
     // Keep the clock honest so returning to the tab does not jump.
     lastFrameTime = performance.now();
     return;

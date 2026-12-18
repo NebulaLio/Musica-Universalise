@@ -6,7 +6,7 @@
   const clamp=n=>Math.max(0,Math.min(1,n));
   const smooth=x=>(x=clamp(x),x*x*(3-2*x));
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const colors={studio:'#81f6df',art:'#ffdda4',media:'#81eddd',popular:'#ff9fd6'};
+  const colors={studio:'#81f6df',art:'#e8c79e',media:'#7fe3d2',popular:'#ff9fd6'};
   const routes={
     studio:'星環共鳴',art:'序曲',popular:'脈動',media:'訊號',
     medieval:'彩窗穹頂',renaissance:'黃金螺線',baroque:'鎏金卷飾',classical:'鐘擺',romantic:'花雨',modern:'稜鏡',contemporary:'錯位節拍',
@@ -260,22 +260,33 @@
     const canvas=layer.firstChild;
     const c=canvas.getContext('2d');
     const studio=id==='studio';
+    const outbound=to<1;
+    if(outbound || from>0) layer.classList.add('cross-page');
     const haze=document.createElement('canvas'),blur=haze.getContext('2d');
     const skippable=!!finish;
     parent.append(layer);
-    let handle,ended=false;
+    let handle,ended=false,departed=false;
     function cancel(){
       if(ended)return;
       ended=true;
       cancelAnimationFrame(handle);
       window.removeEventListener('keydown',key,true);
       window.removeEventListener('pagehide',cancel);
+      document.removeEventListener('DOMContentLoaded',startFlight);
+      if(outbound)parent.classList.remove('in-passage');
       layer.remove();
     }
     function done(skip=false){
-      if(ended)return;
-      if(to===1||skip)cancel();
-      else window.removeEventListener('keydown',key,true);
+      if(ended||departed)return;
+      if(outbound){
+        // Keep a fully opaque frame until the new document takes over, even
+        // on Escape and during slow loads. pageshow resets a cached nexus.
+        departed=true;
+        cancelAnimationFrame(handle);
+        window.removeEventListener('keydown',key,true);
+        layer.querySelector('button')?.remove();
+        if(skip)draw(to);
+      } else cancel();
       finish?.(skip);
     }
     function key(e){
@@ -289,7 +300,7 @@
       layer.append(button);
       window.addEventListener('keydown',key,true);
     }
-    window.addEventListener('pagehide',cancel);
+    if(!outbound)window.addEventListener('pagehide',cancel);
     let w,h,span,halo;
     function resize(){
       const dpr=Math.min(devicePixelRatio,Math.sqrt(3150000/(innerWidth*innerHeight)));
@@ -312,10 +323,11 @@
       const a=random()*TAU,r=.6+random()*1.9;
       return [r*cos(a),r*sin(a),random(),random()];
     });
-    const start=performance.now();
+    let start;
     function draw(t){
-      const rise=smooth(t/.31),fade=smooth((1-t)/.33);
+      const rise=smooth(t/.31),fade=outbound?1:smooth((1-t)/.33);
       layer.style.opacity=String(rise*fade);
+      if(outbound && rise===1)parent.classList.add('in-passage');
       label.style.opacity=String(smooth((t-.18)/.18)*smooth((.78-t)/.18));
       label.style.transform='scale('+( .84+.32*t )+')';
       const flight=smooth(t)*1.44;
@@ -324,7 +336,7 @@
       c.globalCompositeOperation='source-over';
       c.globalAlpha=1;
       c.clearRect(-w/2,-h/2,w,h);
-      c.fillStyle='#020611';c.globalAlpha=studio?1:.88;c.fillRect(-w/2,-h/2,w,h);
+      c.fillStyle='#020611';c.globalAlpha=studio||outbound||from>0?1:.88;c.fillRect(-w/2,-h/2,w,h);
       c.globalCompositeOperation='lighter';
       c.globalAlpha=.17;c.fillStyle=halo;c.fillRect(-w/2,-h/2,w,h);
       c.save();
@@ -366,8 +378,37 @@
       if(u<1)handle=requestAnimationFrame(tick);
       else done();
     }
-    tick(start);
+    function startFlight(){
+      if(ended)return;
+      start=performance.now();
+      tick(start);
+    }
+    if(from>0 && document.readyState==='loading'){
+      draw(from);
+      document.addEventListener('DOMContentLoaded',startFlight,{once:true});
+    }else startFlight();
     return {cancel};
   }
-  window.Passage={launch};
+
+  const handoff=.62;
+  const ticket='musica.flight';
+  function depart({href,id,finish,...options}){
+    return launch({...options,id,to:handoff,finish(skip){
+      if(finish) return finish(skip);
+      if(!skip&&!reduced.matches){
+        try { sessionStorage.setItem(ticket,JSON.stringify({id,time:Date.now()})); } catch {}
+      }
+      location.assign(href);
+    }});
+  }
+  function arrive(id,name){
+    let entry;
+    try {
+      entry=JSON.parse(sessionStorage.getItem(ticket));
+      sessionStorage.removeItem(ticket);
+    } catch { return; }
+    if(entry?.id===id && Date.now()-entry.time<30000)
+      launch({id,name,from:handoff,duration:810,finish(){}});
+  }
+  window.Passage={launch,depart,arrive,handoff};
 })();

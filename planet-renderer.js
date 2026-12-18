@@ -117,6 +117,87 @@
   const map = new Image();
   const uniforms = {};
 
+  // Match the projected equator to the orbital plane used by the chart.
+  const tilt = -6 * Math.PI / 180;
+
+  // WebGL can be unavailable on local files or after a context loss. Precompute
+  // a spherical lookup so dragging changes longitude only, never the lighting.
+  const software = document.createElement('canvas');
+  software.className = 'globe-surface';
+  const width = 1024, height = width / 2;
+  let lookup = null, texture = null;
+
+  function project(size) {
+    software.width = software.height = size;
+    const context = software.getContext('2d');
+    const frame = context.createImageData(size,size);
+    const coords = new Int32Array(size*size), light = new Float32Array(size*size);
+    const cos = Math.cos(tilt), sin = Math.sin(tilt);
+    for (let i=0;i<coords.length;i++) {
+      const x = 2*((i%size)+.5)/size-1, y = 1-2*(Math.floor(i/size)+.5)/size;
+      const r = 1-x*x-y*y;
+      if (r<=0) continue;
+      const z = Math.sqrt(r);
+      const u = .5+Math.atan2(x*cos-y*sin,z)/(2*Math.PI);
+      const v = .5-Math.asin(x*sin+y*cos)/Math.PI;
+      coords[i] = Math.floor(v*(height-1))*width+Math.floor(u*width);
+      light[i] = .095+Math.sqrt(Math.max(0,.06-.78*x+.57*y+.22*z));
+      frame.data[4*i+3] = 255;
+    }
+    return {context,frame,coords,light};
+  }
+
+  // Seeded, wrapping octaves keep both sides of the date line continuous.
+  function landscape(id) {
+    const [sea,land,air,style,level] = surfaces[id];
+    const colors = [sea,land,air].map(hex=>hex.match(/../g).map(v=>parseInt(v,16)));
+    let seed = Object.keys(surfaces).indexOf(id)+1;
+    const terrain = new Float32Array(width*height);
+    for (let n=8;n<=width;n*=2) {
+      const field = Float32Array.from({length:n*n/2},()=> (seed=seed*16807%2147483647)/2147483647-.5);
+      const amplitude = .45*Math.pow(8/n,.45);
+      for (let i=0;i<terrain.length;i++) {
+        const x=(i%width)*n/width, y=Math.floor(i/width)*n/width;
+        const x0=Math.floor(x), x1=(x0+1)%n, a=x-x0, b=y-Math.floor(y);
+        const p=Math.floor(y)*n, q=(p+n)%field.length;
+        terrain[i]+=amplitude*((field[p+x0]*(1-a)+field[p+x1]*a)*(1-b)
+                            +(field[q+x0]*(1-a)+field[q+x1]*a)*b);
+      }
+    }
+    const rgb = new Uint8ClampedArray(terrain.length*3);
+    for(let i=0;i<terrain.length;i++){
+      const lat = Math.cos(Math.PI*Math.floor(i/width)/height);
+      const h = terrain[i]+.5;
+      const band = style===1 ? .28*Math.sin(37*lat+terrain[i]*4) : 0;
+      const t = Math.max(0,Math.min(1,.5+(h+band-level)*(style===1?1.6:6)));
+      const high = Math.max(0,(h-.62)*2.6);
+      for(let c=0;c<3;c++)
+        rgb[i*3+c]=colors[0][c]*(1-t)+colors[1][c]*t+colors[2][c]*high;
+    }
+    return {id,rgb};
+  }
+
+  function drawSoftware(){
+    motion=0;
+    if(!current || ready)return;
+    const {target,world,turn}=current;
+    const size=Math.min(880,Math.max(320,Math.ceil(target.clientWidth*devicePixelRatio)));
+    if(!lookup || software.width!==size)lookup=project(size);
+    if(texture?.id!==world.id)texture=landscape(world.id);
+    const {frame,coords,light,context}=lookup;
+    const offset=Math.round(turn*width), mask=width-1;
+    const pixels=frame.data, rgb=texture.rgb;
+    for(let i=0;i<coords.length;i++){
+      if(!light[i])continue;
+      const p=coords[i], k=((p & ~mask) | ((p+offset) & mask))*3;
+      pixels[4*i]=rgb[k]*light[i];
+      pixels[4*i+1]=rgb[k+1]*light[i];
+      pixels[4*i+2]=rgb[k+2]*light[i];
+    }
+    context.putImageData(frame,0,0);
+    if(software.parentNode!==target)target.append(software);
+  }
+
   function setup() {
     const program = gl.createProgram();
     for (const [kind, source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]) {
@@ -155,7 +236,7 @@
       gl.uniform3fv(uniforms[key],params[i].match(/../g).map(v => parseInt(v,16)/255));
     });
     gl.uniform1f(uniforms.seed,seed*.287);
-    gl.uniform1f(uniforms.tilt,Math.sin(seed*5)*.53);
+    gl.uniform1f(uniforms.tilt,tilt);
     gl.uniform1f(uniforms.style,params[3]);
     gl.uniform1f(uniforms.level,params[4]);
     gl.uniform1f(uniforms.clock,time);
@@ -167,7 +248,8 @@
   function begin() {
     cancelAnimationFrame(motion);
     const { world, target } = current;
-    target.style.removeProperty('--rotation');
+    software.remove();
+    lookup=texture=null;
     target.append(canvas);
     const size = Math.min(2160,Math.ceil(target.clientWidth * devicePixelRatio));
     const start = performance.now();
@@ -183,24 +265,27 @@
   }
 
   window.addEventListener('resize', () => {
-    if (current && ready) begin();
+    if (current) ready ? begin() : drawSoftware();
   });
   window.PlanetRenderer = {
     show(world,target) {
       current = {world,target,turn:0};
-      target.style.removeProperty('--rotation');
       if (ready) begin();
+      else if (!motion) motion=requestAnimationFrame(drawSoftware);
     },
     rotate(turn) {
       if (!current) return;
       current.turn = turn;
       if (ready && reduced) render(current.world, canvas.width, 0, turn);
-      if (!ready) current.target.style.setProperty('--rotation', (turn * 360)+'deg');
+      if (!ready && !motion) motion=requestAnimationFrame(drawSoftware);
     },
-    tilt(id) { return Math.sin((Object.keys(surfaces).indexOf(id)+1)*5)*.53; },
+    tilt() { return tilt; },
     stop() {
       current = null;
       cancelAnimationFrame(motion);
+      motion=0;
+      software.remove();
+      lookup=texture=null;
       canvas.remove();
     },
     // Bake chart previews with the same lighting, including a no-WebGL fallback.
@@ -216,6 +301,7 @@
       ready = false;
       cancelAnimationFrame(motion);
       canvas.remove();
+      motion=requestAnimationFrame(drawSoftware);
     });
     canvas.addEventListener('webglcontextrestored',setup);
     map.onload = setup;

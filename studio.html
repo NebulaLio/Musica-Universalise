@@ -8,12 +8,19 @@
   <link rel="icon" href="data:,">
   <link rel="preload" href="assets/studio-tide.webp" as="image">
   <link rel="stylesheet" href="studio.css">
-  <link rel="stylesheet" href="passage.css">
-  <script src="passage.js"></script>
+  <link rel="stylesheet" href="passage.css?v=3">
+  <script src="passage.js?v=3"></script>
   <script src="tides.js" defer></script>
   <script src="studio.js" defer></script>
 </head>
 <body>
+  <script>
+    const entry=new URLSearchParams(location.search).get('entry');
+    if(entry!=='skip') Passage.launch({
+      name:'創聲星',id:'studio',from:entry==='flight' ? Passage.handoff : 0,
+      duration:entry==='flight'?970:1800,finish:()=>{}
+    });
+  </script>
   <div class="stage-art" aria-hidden="true">
     <div class="scene current"></div><div class="scene"></div><div class="scene"></div>
     <canvas id="sky"></canvas>
@@ -107,12 +114,5 @@
     <div id="versions"></div>
   </dialog>
   <div role="status" id="toast"></div>
-  <script>
-    const entry=new URLSearchParams(location.search).get('entry');
-    if(entry!=='skip') Passage.launch({
-      name:'創聲星',id:'studio',from:entry==='flight' ? .62 : 0,
-      duration:entry==='flight'?970:1800,finish:()=>{}
-    });
-  </script>
 </body>
 </html>

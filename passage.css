@@ -24,3 +24,6 @@ body.is-warping .custom-cursor {opacity:0}
 
 
 .passage[data-route="studio"] {pointer-events:auto;touch-action:none}
+
+.passage.cross-page {background:#020611;pointer-events:auto;touch-action:none}
+body.in-passage #nexusCanvas {visibility:hidden}

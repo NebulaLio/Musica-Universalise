@@ -3,7 +3,6 @@ body.in-orbit.returning-chart :is(.stage,.topbar) {opacity:1;transition:opacity 
 body .planet.landing .planet__float {visibility:hidden}
 .atlas-globe {touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .atlas-globe.dragging,.atlas-globe.dragging * {cursor:grabbing}
-.atlas-sphere {transform:rotate(var(--rotation,0deg))}
 .atlas-node[hidden] {display:none}
 .atlas-node.north span {bottom:calc(100% + 10px);top:auto}
 .atlas-node span {pointer-events:none}

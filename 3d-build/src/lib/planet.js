@@ -559,7 +559,7 @@ export function createPlanet(config = {}) {
     material.uniforms.uExplode.value = opts.explode ?? 0;
     material.uniforms.uAudio.value = opts.audio ?? 0;
 
-    group.getWorldQuaternion(quat).invert();
+    mesh.getWorldQuaternion(quat).invert();
     localSun.copy(sunDir).applyQuaternion(quat).normalize();
     material.uniforms.uLocalSun.value.copy(localSun);
 

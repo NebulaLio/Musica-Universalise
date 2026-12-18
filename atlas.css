@@ -20,7 +20,7 @@ body .planet {
   position:absolute;
   inset:22% -43%;
   border-radius:50%;
-  transform:rotate(-18deg);
+  transform:rotate(-6deg);
   background:
     repeating-radial-gradient(ellipse closest-side, transparent 0 1.4%, #fff6 1.5%, transparent 2.2%),
     radial-gradient(ellipse closest-side,transparent 58%,var(--tone) 62%,transparent 68%,var(--tone) 69% 74%,transparent 75% 79%,var(--tone) 80% 85%,transparent 88%,var(--tone) 96%, transparent 98%);
@@ -35,7 +35,6 @@ body .planet {
 }
 body .atlas-globe[data-ring=true]::after, body .atlas-globe[data-ring=true]::before {
   opacity:.52;
-  transform:rotate(-24deg);
 }
 body.is-ready .planet .planet__meta {
   top:calc(100% + 10px);
