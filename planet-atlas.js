@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const icons = [
     'M3 20h18M5 19V9l4-4v14M15 19V5l4 4v10M9 11l3-3 3 3M12 19v-5M12 2v4M10 4h4',
     'M2 19h20M4 19V9h16v10M2 9l10-6 10 6M8 10v9m4-9v9m4-9v9',
@@ -174,7 +174,7 @@
       this.select(i);
       cancelAnimationFrame(this.spin);
       const from=this.angle, change=wrap(this.coords[i][0]-from);
-      if(reduced) return this.project(from+change);
+      if(reduced.matches) return this.project(from+change);
       const start=performance.now();
       const step=now=>{
         const t=Math.min(1,(now-start)/650);
@@ -193,12 +193,30 @@
       this.display(index,branch,returning);
       if(returning) {
         this.stops[branch].focus({preventScroll:true});
-      } else if(!reduced) {
-        this.flight(false);
+      } else if(!reduced.matches) {
+        this.el.classList.add('awaiting-map');
+        this.playPassage(index,1450);
       }
     }
 
-    async flight(reverse) {
+    // Swap views behind the opaque part of the passage. The map is always
+    // laid out at its final size, including when changing planets in orbit.
+    playPassage(index,duration) {
+      const world=this.worlds[index];
+      this.destination=index;
+      this.transit=Passage.launch({...world,color:world.accent,parent:this.el,duration,
+        update:t=>{
+          if(t>=.5 && this.destination!=null){
+            if(index!==this.index) this.display(index,0);
+            this.destination=null;
+            this.el.classList.remove('awaiting-map');
+          }
+          if(t===1) this.transit=null;
+        }
+      });
+    }
+
+    async returnToChart() {
       const globe=this.globe;
       const planet=this.buttons[this.index];
       const small=planet.querySelector('.planet__float').getBoundingClientRect();
@@ -207,37 +225,35 @@
       const dy=small.y+small.height/2-large.y-large.height/2;
       // Include the map's CSS translation in both keyframes.
       const base=getComputedStyle(globe).transform;
-      const frames=[
-        {transform:(base==='none'?'':base+' ')+'translate('+dx+'px,'+dy+'px) scale('+small.width/large.width+')'},
-        {transform:base}
-      ];
-      const duration=reverse?710:1450;
-      if(!reverse)this.transit=Passage.launch({...this.world,color:this.world.accent,parent:this.el,duration});
+      const duration=710;
       const options={duration,easing:'cubic-bezier(.22,.68,.2,1)',fill:'both'};
-      const anim=globe.animate(reverse?frames.reverse():frames,options);
+      const anim=globe.animate([
+        {transform:base},
+        {transform:(base==='none'?'':base+' ')+'translate('+dx+'px,'+dy+'px) scale('+small.width/large.width+')'}
+      ],options);
       const items=[...this.el.querySelectorAll('.atlas-nodes,.atlas-head,.atlas-place,.atlas-title,.atlas-compass')];
-      const fade=reverse?[{opacity:1},{opacity:0}]:[{opacity:0},{opacity:1}];
+      const fade=[{opacity:1},{opacity:0}];
       this.moves=[anim,this.find('.atlas-sky').animate(fade,options),
-        ...items.map(el=>el.animate(fade,{duration:reverse?160:340,delay:reverse?0:1000,fill:'both'}))];
-      if(reverse) {
-        planet.classList.add('landing');
-        document.body.classList.add('returning-chart');
-        const start=performance.now(), turn=wrap(this.angle);
-        const unwind=now=>{
-          const t=Math.min(1,(now-start)/duration);
-          PlanetRenderer.rotate(turn*(1-t)/TAU);
-          if(t<1)this.unwind=requestAnimationFrame(unwind);
-        };
-        this.unwind=requestAnimationFrame(unwind);
-      }
+        ...items.map(el=>el.animate(fade,{duration:160,fill:'both'}))];
+      planet.classList.add('landing');
+      document.body.classList.add('returning-chart');
+      const start=performance.now(), turn=wrap(this.angle);
+      const unwind=now=>{
+        const t=Math.min(1,(now-start)/duration);
+        PlanetRenderer.rotate(turn*(1-t)/TAU);
+        if(t<1)this.unwind=requestAnimationFrame(unwind);
+      };
+      this.unwind=requestAnimationFrame(unwind);
       try { await anim.finished; } catch { return; }
       this.cancelFlight();
-      if(reverse) this.finishClose();
+      this.finishClose();
     }
 
     cancelFlight() {
       this.transit?.cancel();
-      this.switchAnim?.cancel();
+      this.transit=null;
+      this.destination=null;
+      this.el.classList.remove('awaiting-map');
       cancelAnimationFrame(this.unwind);
       this.moves?.forEach(a=>a.cancel());
       this.moves=null;
@@ -245,12 +261,10 @@
 
     switch(delta) {
       if(this.closing) return;
+      const index=((this.destination??this.index)+delta+this.worlds.length)%this.worlds.length;
       this.cancelFlight();
-      this.display((this.index+delta+7)%7,0);
-      if(!reduced){
-        this.transit=Passage.launch({...this.world,color:this.world.accent,parent:this.el,duration:960});
-        this.switchAnim=this.globe.animate([{opacity:.08,scale:.67},{opacity:1,scale:1}],{duration:900});
-      }
+      if(reduced.matches) this.display(index,0);
+      else this.playPassage(index,960);
     }
 
     display(index,site,returning=false) {
@@ -303,7 +317,7 @@
         const node=button(this.nav,'走進'+name,'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[i%3+offset]+'"/></svg><span>'+name+'</span>');
         node.className='atlas-node';
         const preview=()=>{
-          if(!this.drag && !this.spin && !this.moves && !this.closing && !this.district.el.open) this.select(i);
+          if(!this.drag && !this.spin && !this.transit && !this.moves && !this.closing && !this.district.el.open) this.select(i);
         };
         node.onpointerenter=e=>{ if(e.pointerType==='mouse') preview(); };
         node.onfocus=preview;
@@ -333,7 +347,7 @@
       this.find('.atlas-visit span').textContent='走進現場';
       this.find('.atlas-enter span').textContent='探索'+this.world.worldName+'的音樂';
       this.find('.atlas-flip').textContent=(i>=3?'轉到正面':'轉到背面')+' ↻';
-      if(!reduced) this.find('.place-art').animate([{opacity:.45},{opacity:1}],{duration:260});
+      if(!reduced.matches) this.find('.place-art').animate([{opacity:.45},{opacity:1}],{duration:260});
       if(!CosmosAudio.playing) CosmosAudio.setTrack(i%3);
     }
 
@@ -354,7 +368,7 @@
       if(!entering) CosmosAudio.unmount();
       this.closing=true;
       this.el.inert=true;
-      if(!reduced && !entering) this.flight(true);
+      if(!reduced.matches && !entering) this.returnToChart();
       else this.finishClose();
     }
 

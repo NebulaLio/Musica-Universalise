@@ -56,6 +56,23 @@ const base = process.argv[2] || 'http://127.0.0.1:8099/';
       console.log(id,frames.length,'opaque frames, stable axes and back navigation passed');
     }
     const routes = new Set();
+    const checkArrival=async()=>{
+      const result=await page.evaluate(async()=>{
+        const globe=document.querySelector('.atlas-globe');
+        const start=globe.getBoundingClientRect();
+        let count=0;
+        do {
+          const rect=globe.getBoundingClientRect();
+          if(Math.abs(rect.width-globe.offsetWidth)>1 || Math.abs(rect.x-start.x)>1 || Math.abs(rect.y-start.y)>1)
+            return 'globe moved during entry';
+          count++;
+          await new Promise(resolve=>requestAnimationFrame(resolve));
+        }while(document.querySelector('.atlas .passage'));
+        if(document.querySelector('.atlas.awaiting-map'))return 'map still hidden';
+        return count;
+      });
+      assert(result>1,String(result));
+    };
     for (const file of ['classic','universe-2','universe-3']) {
       await go(file+'.html');
       await page.locator('.intro__skip').evaluate(el=>el.click());
@@ -66,11 +83,26 @@ const base = process.argv[2] || 'http://127.0.0.1:8099/';
         const layer=page.locator('.atlas .passage');
         assert.equal(await layer.getAttribute('data-route'),id);
         routes.add(await layer.locator('small').textContent());
-        await layer.waitFor({state:'detached'});
+        await checkArrival();
         await page.keyboard.press('Escape');
+        assert(await planet.evaluate(el=>{
+          const anim=document.querySelector('.atlas-globe').getAnimations()[0];
+          if(!anim || !el.classList.contains('landing'))return false;
+          const last=anim.effect.getKeyframes().at(-1);
+          const scale=new DOMMatrix(last.transform).a;
+          const target=el.querySelector('.planet__float').getBoundingClientRect().width;
+          return scale<1 && Math.abs(scale*anim.effect.target.offsetWidth-target)<1;
+        }),id+' failed to shrink onto its chart marker');
         await page.waitForSelector('.atlas[open]',{state:'detached'});
         assert(await planet.evaluate(el=>el===document.activeElement));
       }
+      await page.locator('.planet').first().evaluate(el=>el.click());
+      await checkArrival();
+      await page.locator('.atlas-head nav button').last().click();
+      await checkArrival();
+      await page.locator('.atlas-back').click();
+      await page.waitForSelector('.atlas[open]',{state:'detached'});
+      assert(await page.locator('.planet').nth(1).evaluate(el=>el===document.activeElement));
     }
     assert.equal(routes.size,21);
     console.log('21 passages and return flights passed');

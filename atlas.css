@@ -96,6 +96,8 @@ body.in-orbit .stage * { animation-play-state:paused }
   scrollbar-color:var(--tone) transparent;
 }
 .atlas::backdrop { background:transparent }
+.atlas.awaiting-map > :is(.atlas-head,.atlas-body,.atlas-sky) { opacity:0; pointer-events:none }
+.atlas > .passage { background:#020611; pointer-events:auto; touch-action:none }
 .atlas-sky {
   position:fixed;
   inset:0;
