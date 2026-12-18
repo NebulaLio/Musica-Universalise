@@ -750,7 +750,7 @@
     stopWorldAudio();
 
     currentWorld = index;
-    worldView.style.setProperty('--place-y', (index*100/6)+'%');
+    worldView.style.setProperty('--painting','url("assets/districts/'+ERAS[index].id+'.webp")');
     worldView.dataset.world = era.id;
     worldView.style.setProperty('--branch-color', BRANCH_PALETTES[era.id][0]);
     worldView.style.setProperty('--branch-rgb', hexToRgb(BRANCH_PALETTES[era.id][0]));

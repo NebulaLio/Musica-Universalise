@@ -1183,3 +1183,62 @@ body.is-warping .control-guide {
     animation: none !important;
   }
 }
+
+/* The three destinations align with their projected 3D counterparts. */
+.nexus-page .grain {opacity:.028}
+.nexus-page .scanlines {opacity:.025}
+.destinations,.create-link {position:fixed;z-index:13;left:50%;white-space:nowrap;transform:translate(-50%,-50%);text-align:center;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .6s .35s}
+.is-entered:not(.is-warping) :is(.destinations,.create-link) {visibility:visible;opacity:1}
+.destinations {top:15%}
+.destinations p {display:flex;align-items:center;justify-content:center;gap:1em;margin:0;color:#c9eadf;font:clamp(10px,.8vw,27px) var(--nexus-mono);letter-spacing:.23em}
+.destinations p::before,.destinations p::after {content:"";width:3.5em;height:1px;background:linear-gradient(90deg,transparent,#a6d0bf)}
+.destinations p::after {rotate:180deg}
+.destinations h2 {font:400 clamp(30px,min(3.25vw,5.7vh),125px)/1.4 var(--nexus-serif);letter-spacing:.2em;margin:.3em -.2em 0 0;text-shadow:0 2px 32px #000}
+.is-entered:not(.is-warping) .create-link {pointer-events:auto}
+.create-link {top:62.5%;display:flex;align-items:center;gap:1em;color:#f1f7ec;background:#051617d6;border:1px solid #b2fce088;padding:.68em 1.35em;backdrop-filter:blur(12px);border-radius:50px;font:clamp(12px,1vw,36px) var(--nexus-sans);text-decoration:none;letter-spacing:.13em;box-shadow:0 6px 24px #04202355}
+.create-link span {font:1.18em var(--nexus-serif);color:#95f3d8;letter-spacing:.22em}
+.create-link i {width:1px;height:1.1em;background:#9ef2df70}
+.create-link:hover,.create-link:focus-visible {background:#0c393a;border-color:#adffe5}
+body .node-label {text-align:center;align-items:center;gap:4px;padding:.5em 1.4em;color:white;text-shadow:0 2px 5px #020409,0 1px 14px #020409;background:transparent}
+body .node-label .node-label__num {display:flex;align-items:center;white-space:nowrap;gap:.75em;font:clamp(11px,.9vw,32px) var(--nexus-mono);letter-spacing:.13em}
+.node-label__num::before,.node-label__num::after {content:"";background:var(--node-accent);height:1px;width:2.2em;opacity:.62}
+body .node-label .node-label__title {font-size:clamp(22px,min(2.16vw,4.2vh),82px);letter-spacing:.18em;margin-right:-.18em}
+body .node-label .node-label__en {font-size:clamp(9px,.69vw,26px);color:#e6efebac;letter-spacing:.2em}
+body .node-label:is(.is-active,:hover,:focus-visible) {border-color:transparent;background:transparent;box-shadow:none;backdrop-filter:none}
+body .node-label:is(.is-active,:hover,:focus-visible) .node-label__title {color:var(--node-accent)}
+.node-label::before,.node-label::after,.node-label__arrow {display:none}
+body.is-entered .nexus-readout {left:50%;top:22%;bottom:auto;transform:translateX(-50%);width:auto;background:none;border:none;text-align:center;padding:0;backdrop-filter:none;white-space:nowrap}
+body .nexus-readout :is(.readout-eyebrow,.readout-title,.readout-enter) {display:none}
+body .nexus-readout .readout-desc {font:clamp(13px,1vw,32px) var(--nexus-sans);color:#e9ece3ae;margin:0;letter-spacing:.1em}
+body .nexus-top,body .nexus-bottom {padding-inline:3vw}
+body .nexus-bottom {font-size:clamp(11px,.82vw,30px)}
+body .nexus-bottom .bottom-hint,body .nexus-bottom .bottom-coordinates {font-size:inherit}
+body .bottom-telemetry {display:none}
+body .nexus-top .brand-title {font-size:clamp(11px,.91vw,34px)}
+body .nexus-top .brand-sub {font-size:clamp(9px,.72vw,24px)}
+body .nexus-top .nexus-btn {font-size:clamp(11px,.79vw,31px);min-height:3em;padding:.6em 1.2em}
+@media (max-aspect-ratio:96/100) {
+  .destinations {top:12%}
+  .destinations p {font-size:9px}
+  .destinations h2 {font-size:clamp(21px,5.6vw,44px)}
+  body .nexus-readout {display:none}
+  body .node-label .node-label__title {font-size:clamp(18px,4.8vw,44px)}
+  body .node-label .node-label__en {display:none}
+  body .node-label {padding:6px 10px}
+  .node-label__num::before,.node-label__num::after{width:1.35em}
+  .create-link {top:61.5%}
+  body .nexus-top {padding:12px}
+  body .nexus-top .nexus-btn {font-size:10px;padding:.5em .8em}
+  body .nexus-top .brand-title {font-size:9px}
+  body .nexus-top .brand-sub {display:none}
+  body .nexus-bottom {display:none}
+}
+@media (max-height:590px) {
+  body .nexus-readout,.destinations p,body .node-label .node-label__en,body .nexus-bottom {display:none}
+  .destinations h2 {font-size:5vh;margin:0}
+  .create-link {top:62%;font-size:10px;padding:.48em 1em}
+  body .node-label .node-label__title {font-size:17px}
+  body .node-label .node-label__num {font-size:9px}
+  body .nexus-top {padding:10px}
+  body .nexus-top .nexus-btn {font-size:10px;padding:.35em .65em}
+}

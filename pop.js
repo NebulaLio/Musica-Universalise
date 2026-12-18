@@ -485,8 +485,8 @@
     return {
       cx: w * 0.63,
       cy: h * 0.49,
-      rx: Math.min(w * 0.29, 470),
-      ry: Math.min(h * 0.29, 280)
+      rx: Math.min(w * 0.29, h * .57),
+      ry: Math.min(h * 0.29, w * .2)
     };
   }
 
@@ -1086,7 +1086,7 @@
     if (!genre) return;
     stopWorldAudio();
     currentWorld = index;
-    worldView.style.setProperty('--place-y', (index*100/6)+'%');
+    worldView.style.setProperty('--painting','url("assets/districts/'+GENRES[index].id+'.webp")');
     worldView.dataset.world = genre.id;
     worldView.style.setProperty('--genre-accent', genre.accent);
     worldView.style.setProperty('--genre-accent-rgb', genre.accentRgb);

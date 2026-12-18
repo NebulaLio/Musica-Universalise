@@ -567,6 +567,8 @@ body.is-ready .stage__copy {
 
 .stage__title em {
   display: block;
+  width: max-content;
+  padding-right: .24em;
   padding-left: 1.05em;
   font-style: italic;
   font-weight: 300;

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#020b12">
+  <title>創聲星 · 潮汐之間</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="studio.css">
+  <script src="tides.js" defer></script>
+  <script src="studio.js" defer></script>
+</head>
+<body>
+  <header>
+    <a href="index.html?fast=1">←　返回主宇宙</a>
+    <span>MUSICA UNIVERSALIS　 /　創聲星</span>
+    <div class="save">
+      <button id="midi">下載 MIDI　↓</button>
+    <button id="reset">還原原曲　↻</button>
+    </div>
+  </header>
+  <main>
+    <section class="record" aria-label="環形樂譜">
+      <canvas aria-hidden="true"></canvas>
+      <button id="start" aria-label="播放" aria-pressed="false">
+        <span>▶</span><small>播放</small>
+      </button>
+    </section>
+    <section class="console">
+      <p class="tag">BETWEEN TIDES　 /　原創樂曲</p>
+      <h1>潮汐之間</h1>
+      <p>每道星環是一個聲部。試著先留下琴聲，再讓弦樂和鼓點一層一層加入。</p>
+      <div class="tracks" aria-label="切換聲部"></div>
+      <div class="tempo">
+        <label for="bpm">速度</label>
+        <input id="bpm" type="range" min="56" max="116" value="76" step="1">
+        <output for="bpm">76 BPM</output>
+      </div>
+      <div class="variants">
+        <button data-mix="11000" data-tempo="64">月下琴聲</button>
+        <button data-mix="01110" data-tempo="76">弦樂潮汐</button>
+        <button data-mix="11111" data-tempo="96">日出合奏</button>
+      </div>
+      <div class="bars" aria-label="選擇起始小節"></div>
+      <div class="status"><span id="position">01 / 16</span><span>選取小節，從這裡播放</span></div>
+    </section>
+  </main>
+</body>
+</html>

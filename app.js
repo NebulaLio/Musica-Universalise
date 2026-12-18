@@ -565,8 +565,8 @@
     return {
       cx: w * 0.64,
       cy: h * 0.49,
-      rx: Math.min(w * 0.285, 480),
-      ry: Math.min(h * 0.3, 290)
+      rx: Math.min(w * 0.285, h * .57),
+      ry: Math.min(h * 0.3, w * .2)
     };
   }
 

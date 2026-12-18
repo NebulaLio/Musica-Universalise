@@ -57,7 +57,7 @@
       if(style==1.) {
         // Gas giants: sheared bands break up around storm fronts.
         float lat=axis.y+.15*(vapor-.5)+.04*(fine-.5);
-        float band=noise(vec2(uv.x*.38,lat*1.95))*.45+.22*sin(lat*19.+seed)+.11*sin(lat*46.)+.28;
+        float band=noise(vec2(uv.x,lat*1.95))*.45+.22*sin(lat*19.+seed)+.11*sin(lat*46.)+.28;
         base=mix(sea,land,band)+vec3(.29)*smoothstep(.65,1.,band)+.15*(fine-.5);
         cloud*=.4;
         wet=0.;
@@ -167,17 +167,17 @@
   function begin() {
     cancelAnimationFrame(motion);
     const { world, target } = current;
+    target.style.removeProperty('--rotation');
     target.append(canvas);
-    const size = Math.min(1280,Math.ceil(target.clientWidth * devicePixelRatio));
+    const size = Math.min(2160,Math.ceil(target.clientWidth * devicePixelRatio));
     const start = performance.now();
-    let last = -Infinity, angle = 0;
+    let last = -Infinity;
     function tick(now) {
       if (!reduced) motion = requestAnimationFrame(tick);
       if (now - last < 41 || document.hidden) return;
       last = now;
       const t = (now-start)/1000;
-      angle += (current.turn-angle)*.1;
-      render(world,size,t,angle);
+      render(world,size,t,current.turn);
     }
     tick(start);
   }
@@ -188,9 +188,16 @@
   window.PlanetRenderer = {
     show(world,target) {
       current = {world,target,turn:0};
+      target.style.removeProperty('--rotation');
       if (ready) begin();
     },
-    aim(amount) { if (current && !reduced) current.turn = amount; },
+    rotate(turn) {
+      if (!current) return;
+      current.turn = turn;
+      if (ready && reduced) render(current.world, canvas.width, 0, turn);
+      if (!ready) current.target.style.setProperty('--rotation', (turn * 360)+'deg');
+    },
+    tilt(id) { return Math.sin((Object.keys(surfaces).indexOf(id)+1)*5)*.53; },
     stop() {
       current = null;
       cancelAnimationFrame(motion);

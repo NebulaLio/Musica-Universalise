@@ -75,7 +75,7 @@
       this.h = innerHeight;
       this.geo = this.geometry();
       this.small = this.w < 760;
-      const ratio = Math.min(devicePixelRatio,1.6);
+      const ratio = Math.min(devicePixelRatio,1.6,Math.sqrt(5400000/(this.w*this.h)));
       this.canvas.width = Math.round(this.w*ratio);
       this.canvas.height = Math.round(this.h*ratio);
       this.ctx.setTransform(ratio,0,0,ratio,0,0);
@@ -106,12 +106,12 @@
       if(this.nebula.naturalWidth) {
         const width = Math.max(rx*4.65, this.w*1.27, this.h*.96);
         const height = Math.max(ry*4.25,this.h*1.12, this.w*.63);
-        c.globalAlpha = .24+.59*p;
+        c.globalAlpha = .17+.42*p;
         c.drawImage(this.nebula,cx-width*.5+this.x*12,cy-height*.5+this.y*10,width,height);
         c.save();
         c.translate(cx-this.x*45,cy-this.y*35);
         c.rotate(Math.PI+.13*Math.sin(t*.058));
-        c.globalAlpha = p*.23;
+        c.globalAlpha = p*.11;
         c.drawImage(this.nebula,-width*.4,-height*.44,width*.8,height*.88);
         c.restore();
       }
@@ -146,7 +146,7 @@
       const art=this.kind==='art', media=this.kind==='media';
       const tilt=Math.acos(Math.min(1,ry/rx))+.16*this.y;
       const ct=Math.cos(tilt), st=Math.sin(tilt);
-      const count=(media?1550:3600)*(this.small ? .55 : 1);
+      const count=(media?1350:3100)*(this.small ? .55 : 1);
       const angle=(art ? -.32 : media ? .25 : -.19)+.15*this.x;
       const ca=Math.cos(angle), sa=Math.sin(angle);
       for(let i=0; i<count; i++) {
@@ -194,7 +194,7 @@
     }
     meteors(c,t,p) {
       const {rx,ry}=this.geo;
-      for(let i=0;i<6;i++){
+      for(let i=0;i<5;i++){
         const f=(t/(3.9+i*.32)+i*.23)%1;
         if(f>.43) continue;
         const q=f/.43, x=(1.5-3.2*q)*rx, y=ry*((i*1.37)%2.1-1.7+q*1.28);

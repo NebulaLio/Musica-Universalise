@@ -1,0 +1,51 @@
+*{box-sizing:border-box}
+:root{color-scheme:dark;--aqua:#8ce7ce;--gold:#efdaae;--line:#a7eed434;--mono:Consolas,monospace}
+body{margin:0;min-height:100svh;background:radial-gradient(ellipse at 32% 46%,#124344 0%,#0a232c 26%,#040b15 58%,#020510 90%);color:#fbf6e8;font:clamp(15px,1.13vw,38px)/1.7 "Microsoft JhengHei",sans-serif}
+header,main,.tracks,.tempo,.variants,.status,.bars{display:flex;align-items:center;justify-content:space-between}
+header{margin:0 5vw;border-bottom:1px solid var(--line);font-size:.9em;height:10svh;min-height:60px}
+button,a{background:none;font:inherit;color:inherit;text-decoration:none;cursor:pointer;border:0;padding:0}
+button:hover,a:hover{color:var(--aqua)}
+button:focus-visible,a:focus-visible{outline:2px solid white;outline-offset:4px}
+header span,.tag,.status,output{font:.82em var(--mono);color:var(--aqua);letter-spacing:.12em}
+main{margin:auto;width:92%;min-height:88svh;justify-content:space-evenly}
+.record{position:relative;width:min(50vw,81svh);aspect-ratio:1}
+canvas{width:100%;height:100%;position:absolute;inset:0}
+#start{display:flex;flex-direction:column;align-items:center;justify-content:center;position:absolute;inset:32%;border-radius:50%;color:white;font:1em var(--mono);letter-spacing:.16em;background:radial-gradient(ellipse at 35% 19%,#f9edb98c,#23766c66 37%,#062f4499 54%,#020411cc 72%),url(assets/planets/radio.webp) center/cover;box-shadow:0 0 2px #d9ffef,0 0 55px #62d9bb69,inset .3em .2em .65em #d0f7d383;text-shadow:0 1px 7px #001317}
+#start span{font-size:2em;padding-bottom:.28em}
+#start:hover{box-shadow:0 0 2px #dafaff,0 0 90px #a4fce5b8}
+.console{width:35vw;padding-block:1.5em}
+h1{font:400 3.7em/1.27 "Noto Serif TC","PMingLiU",serif;letter-spacing:.17em;margin:.2em 0}
+p:not(.tag){color:#c5d0d1;font-size:.98em;letter-spacing:.071em;line-height:1.95;margin:1em 0 1.6em}
+.tracks{gap:.4em}
+.tracks button,.variants button{font-size:.88em;border:1px solid var(--line);padding:.83em .48em;flex:auto;white-space:nowrap}
+.tracks button{opacity:.65}
+.tracks button::before{content:'';display:block;margin:0 auto .6em;width:.52em;height:.52em;border:1px solid var(--ink);border-radius:50%}
+.tracks button[aria-pressed=true],.tracks button:hover{border-color:var(--ink);opacity:1;color:var(--ink);background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.tracks button[aria-pressed=true]::before{background:var(--ink);box-shadow:0 0 .62em var(--ink)}
+.tempo{gap:1em;margin:1.5em 0;font-size:.9em}
+input{flex:1;min-width:0;accent-color:var(--aqua);cursor:pointer}
+.variants{gap:.7em}
+.variants button{color:var(--gold);font-size:.85em}
+.variants button:hover{border-color:var(--gold)}
+.bars{gap:.26em;margin:2em 0 .45em}
+.bars button{height:2em;flex:1;background:linear-gradient(transparent 30%,#b4ecdf47 30% 72%,transparent 72%)}
+.bars button:nth-child(4n){margin-right:.35em}
+.bars button:hover,.bars button[aria-current=true]{background:linear-gradient(transparent 15%,var(--aqua) 15% 86%,transparent 86%)}
+.status{letter-spacing:.06em;color:#b5c5c3}
+@media(max-aspect-ratio:11/10),(max-width:900px) {
+  header span{display:none}
+  main{flex-direction:column;justify-content:center}
+  .record{width:min(80vw,44svh,660px)}
+  .console{width:min(90vw,540px);padding:0 0 32px}
+  h1{font-size:2.28em}
+  .tag{margin:0}
+  p:not(.tag){font-size:.92em;margin:.55em 0 1em}
+  .tracks button,.variants button{padding:.57em .33em}
+  .tempo,.bars{margin:.85em 0}
+}
+@media(max-height:500px) and (orientation:landscape){main{flex-direction:row}.record{width:39vw}.console{width:48vw;font-size:13px;padding:16px 0}header{min-height:38px}h1{font-size:2.1em}}
+
+
+.save{display:flex;gap:2em}
+#midi{color:var(--gold)}
+@media(max-width:480px){header{font-size:12px}.save{gap:1em}}

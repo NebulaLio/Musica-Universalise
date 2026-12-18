@@ -59,7 +59,7 @@ const UNIVERSES = [
     href: 'classic.html',
     accent: '#e8c79e',
     accent2: '#b9a7ff',
-    desc: '七個時代，七座獨立的房間。從葛利果聖詠到當代極簡，一座緩慢旋轉的螺旋星系。',
+    desc: '從中世紀的鐘樓，走到當代音樂的星空劇場。',
     kind: 'knot',
     desktop: [-2.5, 1.0, 0.15],
     mobile: [-1.64, 1.04, 0.05]
@@ -72,7 +72,7 @@ const UNIVERSES = [
     href: 'universe-2.html',
     accent: '#ff9fd6',
     accent2: '#ffd18a',
-    desc: '七種流行類型，以引力聚集成環。每顆行星是一座轉動的黑膠聲音艙。',
+    desc: '跟著藍調、爵士與電子節拍，穿行七座不夜城。',
     kind: 'orb',
     desktop: [2.52, 0.3, -0.12],
     mobile: [1.64, 0.32, -0.08]
@@ -85,7 +85,7 @@ const UNIVERSES = [
     href: 'universe-3.html',
     accent: '#7fe3d2',
     accent2: '#a6c8ff',
-    desc: '七種音樂媒介，連成一座訊號網絡。每一種載體，都是一座媒體檔案室。',
+    desc: '從黑膠到網路，聽聲音如何穿越七種媒介。',
     kind: 'lattice',
     desktop: [-0.36, -2.22, 0.3],
     mobile: [-0.16, -2.12, 0.18]
@@ -94,9 +94,9 @@ const UNIVERSES = [
 
 const CORE_INFO = {
   numeral: '00',
-  title: '交會核心',
-  en: 'THE CORE',
-  desc: '所有宇宙的聲音在此交會。拖曳核心旋轉，Shift + 拖曳拉伸，雙擊拆解。'
+  title: '創聲星',
+  en: 'BETWEEN TIDES',
+  desc: '在創聲星上，把五個聲部編成自己的《潮汐之間》。'
 };
 
 /* ------------------------------------------------------------
@@ -1173,7 +1173,7 @@ const FinalShader = {
       col *= mix(0.42, 1.0, vig);
 
       float n = hash(uv * uResolution + fract(uTime) * 137.0);
-      col += (n - 0.5) * 0.028;
+      col += (n - 0.5) * 0.009;
       col *= 1.0 - 0.016 * sin(uv.y * uResolution.y * 3.14159);
 
       gl_FragColor = vec4(max(col, vec3(0.0)), 1.0);
@@ -1229,7 +1229,7 @@ function buildNodeLabels() {
     label.style.setProperty('--node-accent', node.data.accent);
     label.setAttribute('aria-label', `進入宇宙 ${node.data.numeral}，${node.data.title}`);
     label.innerHTML = `
-      <span class="node-label__num">UNIVERSE ${node.data.numeral}</span>
+      <span class="node-label__num">宇宙 ${node.data.numeral}</span>
       <span class="node-label__title">${node.data.title}</span>
       <span class="node-label__en">${node.data.en}</span>
       <span class="node-label__arrow" aria-hidden="true">↗</span>
@@ -1299,14 +1299,22 @@ const raycaster = new THREE.Raycaster();
 const pointerNdc = new THREE.Vector2();
 
 function layoutNodesForViewport(width) {
-  const mobile = width <= 760;
+  const portrait = width / innerHeight < .96;
+  const span = (IS_MOBILE ? 14.2 : 11.4)*Math.tan(camera.fov*Math.PI/360)*2;
+  const ratio = span / 7.85;
+  const edge = span * width / innerHeight;
+  const margin = portrait ? .25 : .294;
   for (const node of nodes) {
-    const arr = mobile ? node.data.mobile : node.data.desktop;
+    const pos = node.data.id === 'media' ? [0, -.278, .16] :
+      [node.data.id === 'art' ? -margin : margin, portrait ? .194 : .048, 0];
+    const arr=[edge*pos[0], span*pos[1], pos[2]];
+    node.group.userData.factor=ratio*(portrait ? .64 : Math.min(1,width/innerHeight*.82));
+    if(node.data.id==='media')node.group.userData.factor=ratio*(portrait ? .60 : .73);
     if (!node.group.userData.basePosition) node.group.userData.basePosition = new THREE.Vector3();
     node.group.userData.basePosition.set(arr[0], arr[1], arr[2]);
   }
-  if (coreGroup) coreGroup.scale.setScalar(mobile ? 0.86 : 1);
-  if (world) world.scale.setScalar(mobile ? 0.92 : 1);
+  if (coreGroup) coreGroup.scale.setScalar(ratio*(portrait ? .67 : .89));
+  if (world) world.scale.setScalar(1);
 }
 
 function applyPointer(event) {
@@ -1338,7 +1346,7 @@ function updateHoverFromRay() {
     state.hoverCore = true;
     setHoverNode(null);
     dom.cursor.classList.add('is-hovering');
-    dom.cursorLabel.textContent = 'CORE · DRAG / DOUBLE CLICK';
+    dom.cursorLabel.textContent = '創聲星 · 進入混音室';
   }
 }
 
@@ -1454,6 +1462,7 @@ function onPointerDown(event) {
   state.lastInteraction = state.elapsed;
 }
 
+let coreClick;
 function onPointerUp(event) {
   activePointers.delete(event.pointerId);
   if (activePointers.size < 2) {
@@ -1471,13 +1480,15 @@ function onPointerUp(event) {
   dom.cursor.classList.remove('is-down');
   state.lastInteraction = state.elapsed;
 
-  if (!state.pointerMoved || moved < 7) {
+  if (event.type === 'pointerup' && moved < 7) {
     if (pending) {
       warpToNode(pending);
       return;
     }
     if (wasCore) {
       triggerPulse();
+      clearTimeout(coreClick);
+      coreClick=setTimeout(()=>location.assign('studio.html'),330);
     }
   }
   if (event.pointerId !== undefined) dom.canvas.releasePointerCapture?.(event.pointerId);
@@ -1501,6 +1512,7 @@ function onKeyDown(event) {
     toggleGuide();
     return;
   }
+  if (event.key === '4') { location.assign('studio.html'); return; }
   if (event.key === '1' || event.key === '2' || event.key === '3') {
     const node = nodes[Number(event.key) - 1];
     if (node) warpToNode(node);
@@ -1674,7 +1686,7 @@ function setupInput() {
     if (event.target !== dom.canvas) return;
     applyPointer(event);
     const hits = getRayHits();
-    if (hits.length && hits[0].object.userData.kind === 'core') triggerExplosion(1);
+    if (hits.length && hits[0].object.userData.kind === 'core') {clearTimeout(coreClick);triggerExplosion(1);}
   });
 }
 
@@ -1712,10 +1724,7 @@ function enterNexus() {
   dom.cursorLabel.textContent = '';
   if (audioEngine) audioEngine.pulse(0.25);
   announce('已進入 Spatial Nexus。使用拖曳環繞，點擊宇宙節點前往。');
-  window.setTimeout(() => {
-    const first = nodeLabels[0];
-    if (first) first.focus({ preventScroll: true });
-  }, 1600);
+
 }
 
 /* ------------------------------------------------------------
@@ -2023,9 +2032,7 @@ function updateCamera(dt) {
   state.yaw = damp(state.yaw, state.targetYaw, 2.8, dt);
   state.pitch = damp(state.pitch, state.targetPitch, 2.8, dt);
 
-  if (state.entered && !state.dragging && !state.warping && state.elapsed - state.lastInteraction > 4.5 && !REDUCED) {
-    state.targetYaw += dt * 0.018;
-  }
+
 
   const pSmooth = state.pointerSmooth;
   pSmooth.x = damp(pSmooth.x, state.pointer.x, 2.1, dt);
@@ -2121,7 +2128,7 @@ function updateNodes(dt) {
     group.rotation.y += dt * (data.kind === 'orb' ? 0.11 : 0.08);
     group.rotation.x = Math.sin(state.elapsed * 0.18 + group.userData.phase) * 0.07;
 
-    const targetScale = state.activeNode === node ? 1.16 : 0.9;
+    const targetScale = (state.activeNode === node ? 1.06 : .93) * (group.userData.factor || 1);
     group.scale.x = damp(group.scale.x, targetScale, 4.5, dt);
     group.scale.y = damp(group.scale.y, targetScale, 4.5, dt);
     group.scale.z = damp(group.scale.z, targetScale, 4.5, dt);
@@ -2215,9 +2222,11 @@ function updateNodes(dt) {
       if (visible) {
         const x = (_projected.x * 0.5 + 0.5) * window.innerWidth;
         const y = (-_projected.y * 0.5 + 0.5) * window.innerHeight;
-        const offset = window.innerWidth <= 760 ? 42 : (node.data.id === 'media' ? 58 : 68);
+        const portrait = innerWidth / innerHeight < .96;
+        const offset = innerHeight * (node.data.id === 'media' ? (portrait ? .111 : .134) :
+          portrait ? -.105 : .172);
         label.style.left = `${x.toFixed(1)}px`;
-        label.style.top = `${(y - offset).toFixed(1)}px`;
+        label.style.top = `${(y + offset).toFixed(1)}px`;
         label.classList.add('is-visible');
       }
     }
@@ -2444,7 +2453,7 @@ function showFallback(error) {
   if (dom.intro) dom.intro.style.display = 'none';
   document.body.insertAdjacentHTML(
     'beforeend',
-    '<div class="nexus-fallback"><div><p>SPATIAL FIELD OFFLINE</p><p style="margin-top:14px;font-size:12px;opacity:.7">此瀏覽器無法建立 WebGL 2 場景。<br>你仍然可以進入經典二維星圖。</p><p style="margin-top:18px"><a href="classic.html">進入宇宙 I · 藝術音樂 ↗</a></p></div></div>'
+    '<div class="nexus-fallback"><div><p>SPATIAL FIELD OFFLINE</p><p style="margin-top:14px;font-size:12px;opacity:.7">此瀏覽器無法建立 WebGL 2 場景。<br>仍可從這裡選擇目的地。</p><p style="margin-top:18px"><a href="classic.html">藝術音樂 ↗</a>　<a href="universe-2.html">流行宇宙 ↗</a>　<a href="universe-3.html">媒介宇宙 ↗</a>　<a href="studio.html">創聲星 ↗</a></p></div></div>'
   );
 }
 

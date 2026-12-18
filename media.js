@@ -479,8 +479,8 @@
     return {
       cx: w * 0.63,
       cy: h * 0.49,
-      rx: Math.min(w * 0.29, 460),
-      ry: Math.min(h * 0.29, 275)
+      rx: Math.min(w * 0.29, h * .57),
+      ry: Math.min(h * 0.29, w * .2)
     };
   }
 
@@ -1122,7 +1122,7 @@
     if (!media) return;
     stopWorldAudio();
     currentWorld = index;
-    worldView.style.setProperty('--place-y', (index*100/6)+'%');
+    worldView.style.setProperty('--painting','url("assets/districts/'+MEDIA[index].id+'.webp")');
     worldView.dataset.world = media.id;
     worldView.style.setProperty('--media-accent', media.accent);
     worldView.style.setProperty('--media-accent-rgb', media.accentRgb);
