@@ -1,3 +1,5 @@
+import {poses} from './band.js';
+import {cast} from './players.js';
 import {keyboard} from './chamber.js';
 import {tailoring,resident} from './tailor.js';
 import {Kit,bronze,dark,wood,lit,gold,shade} from './kit.js';
@@ -146,7 +148,7 @@ export function crowd(scene,c){
   const k=new Kit(scene,c.seed,true),rand=random(c.seed+58);
   const actors=[];
   const orbit=c.style==='orbit';
-  if(orbit){tailoring(k);k.castActors=true;}
+  tailoring(k);k.castActors=true;
   function add(x,z,yaw,pose,route=null){
     const a={x,z,pose,i:actors.length,yaw,route,pace:0,step:0,phase:rand()*TAU};
     actors.push(a);
@@ -167,6 +169,27 @@ export function crowd(scene,c){
     if(i===0&&(side||c.style==='lake')||c.style==='orbit'&&(i>=3||i===1))continue;
     const [x,z]=sites[i];
     const dir=i%2?-1:1;
+    if(c.band){
+      const pose=poses[c.band[i]];
+      const roles=districtFor(c.id,i).roles;
+      const principal=pose==='decks' ? /DJ|製作人|混音師/.test(roles[0]) :
+        pose==='trumpet' ? /小號手/.test(roles[0]) :
+        pose==='guitar' && /吉他手|獨奏樂手/.test(roles[0]);
+      const artist=principal?leads[i]:add(x+dir*1.44,z-.64,-dir*.29,pose);
+      if(principal){
+        artist.pose=pose;
+        artist.z=z-.64;
+        add(x+dir*1.74,z-.42,-dir*.58,'listener');
+      }
+      Object.assign(artist,{site:i,band:true,line:{
+        guitar:'你聽，指尖換到下一格，弦的餘音還留在上一拍。',
+        trumpet:'我用三個活塞改變氣流走過的距離。等我換氣，把下一句接上。',
+        decks:'左邊的唱片倒轉，右邊的節拍還在向前。聽到它們碰在一起了嗎？',
+        bow:'等弓慢下來，跟我一起換一口氣。'
+      }[pose]});
+      if(pose==='decks')c.block(artist.x+.12*Math.sign(artist.yaw),z-.24,1.19,.62);
+      continue;
+    }
     add(x+dir*2.54,z-.81,.3-dir*.74,'bow');
     if(i===1)continue;
     add(x+dir*3.82,z+1.48,0,'sit');
@@ -199,11 +222,14 @@ export function crowd(scene,c){
       [[-19,-23],[24,-23],[24,-20],[20.5,-20],[20.5,-23],[-19,-23.5]],
       [[-1,25.5],[-24,25.5],[-24,29],[2,29],[2,-22],[-1,-22]]);
   }
+  if(c.band)for(const path of paths)for(const point of path){
+    if(point[1]===-27.5)point[1]=-26.5;
+  }
   for(let i=0;i<paths.length;i++)paths[i]=promenade(c,paths[i]);
   if(c.style==='orbit'){
     for(let i=0;i<6;i++)add((i%3-1)*1.4,-30.6+1.12*Math.floor(i/3),Math.PI,'sit');
   }
-  for(let i=0;i<26;i++){
+  for(let i=0;i<(orbit?32:26);i++){
     const path=paths[i%paths.length];
     // Keep the sightline from each arrival point to the resident clear.
     let from,x,z;
@@ -218,6 +244,7 @@ export function crowd(scene,c){
     const actor=add(x,z,0,'walk',path);
     actor.goal=(from+1)%path.length;actor.speed=1.05+rand()*.45;actor.pause=0;
   }
+  const company=cast(scene,c,actors);
   let warmed=false;
   function update(dt,t,weather,cue,cam,beat){
     if(orbit)keyboard(k,beat,c.piano);
@@ -228,9 +255,10 @@ export function crowd(scene,c){
         a.pace=a.pause>0?0:1;
         if(a.pace){
           const stride=Math.min(dist,a.speed*(1+.5*weather.rain)*dt);
-          a.yaw=Math.atan2(dx,dz);
-          a.x+=Math.sin(a.yaw)*stride;
-          a.z+=Math.cos(a.yaw)*stride;
+          const delta=Math.atan2(dx,dz)-a.yaw;
+          a.yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*(a.step?1-Math.exp(-dt*14):1);
+          a.x+=dx*stride/Math.max(dist,.00001);
+          a.z+=dz*stride/Math.max(dist,.00001);
           a.step+=stride*4.8;
           if(dist<=stride){
             a.goal=(a.goal+1)%path.length;
@@ -245,16 +273,15 @@ export function crowd(scene,c){
           a.yaw+=Math.atan2(Math.sin(d),Math.cos(d))*(dt?1-Math.exp(-dt*4):1);
         }
       }
-      if((a.x-cam.x)**2+(a.z-cam.z)**2>.34){
-        if(orbit){
-          const dx=a.x-cam.x,dz=a.z-cam.z,d=Math.hypot(dx,dz);
-          if(warmed&&(d>37||d>7&&dx*Math.sin(cam.yaw)-dz*Math.cos(cam.yaw)<-1.5))continue;
-          resident(k,c,a,t,beat,cue===a.i);
-        }
+      const dx=a.x-cam.x,dz=a.z-cam.z,d=Math.hypot(dx,dz);
+      const shown=d>.49&&d<43&&(d<7||dx*Math.sin(cam.yaw)-dz*Math.cos(cam.yaw)>-1.5);
+      if(company.update(k,a,t,beat,cue===a.i,d,shown))continue;
+      if(shown||!warmed){
+        if(orbit)resident(k,c,a,t,beat,cue===a.i);
         else person(k,c,a,t,weather.rain,cue===a.i);
       }
     }
     k.finish();warmed=true;
   }
-  return {update,leads,actors};
+  return {update,leads,actors,ready:company.ready,dispose:company.dispose};
 }

@@ -1433,6 +1433,7 @@
   }
 
   window.MediaCosmos = {
+    atlas,
     media: MEDIA,
     galaxy,
     openWorld

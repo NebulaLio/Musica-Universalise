@@ -1,3 +1,4 @@
+import {preloadCast} from './players.js';
 import {stoneFinish} from './valley.js';
 import {signals} from './signals.js';
 import * as T from 'three';
@@ -99,6 +100,7 @@ class Street {
     if(i===0 && this.city.style==='lake'){
       p.x=.21;p.z=27.4;p.yaw=0;p.pitch=-.036;
     }
+    if(this.city.band)p.pitch=.021;
     clearTimeout(this.timer);
     this.hud.find('status').textContent='';
     this.interior=null;
@@ -166,6 +168,7 @@ class Street {
     find('nav').setAttribute('aria-expanded',type==='map');
     if(type==='talk'){
       const s=this.visit.site,i=this.active;
+      if(!this.interior&&!this.media.matches)this.crowd.leads[i].speechUntil=this.time+2.9;
       find('detail small').textContent=s.name+'　/　'+s.roles[0];
       find('detail strong').textContent=s.action;
       find('detail div').textContent=this.city.style==='orbit'?dialogue[i]:'我正在'+s.work[0]+'。'+s.story;
@@ -324,6 +327,7 @@ class Street {
       }
     }
     if(picked){
+      if(!this.media.matches)picked.speechUntil=this.time+2.45;
       if(picked===actor&&this.near&&!this.interior){this.panel('talk');return;}
       if(picked.line){this.message('「'+picked.line+'」');this.sound.cue(this.active);return;}
       if(picked.route){
@@ -439,10 +443,10 @@ class Street {
       if(room)this.sconce.position.set(room.x+.46,room.y+2.63,room.z+.44);
       else this.sconce.position.set(13.8,6.1,-10);
       this.sconce.intensity=room?19:deck?9:0;
-      if(this.time>=(this.nextShadow||0)&&!reduced){
-        this.renderer.shadowMap.needsUpdate=true;
-        this.nextShadow=this.time+.13;
-      }
+    }
+    if(this.time>=(this.nextShadow||0)&&!reduced){
+      this.renderer.shadowMap.needsUpdate=true;
+      this.nextShadow=this.time+.13;
     }
     cam.position.set(p.x,c.height(p.x,p.z)+1.64+(reduced?0:Math.sin(this.distance*7.94)*.022),p.z);
     cam.rotation.set(p.pitch,-p.yaw,0,'YXZ');
@@ -456,7 +460,7 @@ class Street {
     }
     this.sound.phase=this.phase;
     this.sound.mix(p,this.heard,weather.rain);
-    for(const [i,fn] of this.effects)fn(t,this.lastCue%3===i?this.pulse:0,this.lastCue);
+    for(const [i,fn] of this.effects)fn(t,(c.band?this.lastCue:this.lastCue%3)===i?this.pulse:0,this.lastCue);
     this.signals(t,this.soundOn?this.sound.clock():t,this.phase,this.pulse,this.lastCue,this.crowd.leads,reduced);
     this.crowd.update(reduced?0:dt,t,weather,this.pulse?this.lastCue:null,p,reduced?0:(this.soundOn?this.sound.clock():t)/(this.sound.beat*2));
     this.track();
@@ -469,6 +473,7 @@ class Street {
     this.abort.abort();
     this.hud?.ui.remove();
     this.sound?.dispose();
+    this.crowd?.dispose();
     this.visit.el.classList.remove('roaming','reading');
     const resources=new Set();
     this.scene?.traverse(o=>{
@@ -484,4 +489,5 @@ class Street {
     this.canvas?.remove();
   }
 }
+Street.preload=preloadCast;
 window.MusicaStreet=Street;

@@ -11,6 +11,10 @@ This project bundles the following open-source library for the real-time 3D expe
 
 The bundled file `nexus.bundle.js` contains Three.js and selected post-processing modules from its examples folder.
 
+## Microsoft Rocketbox
+
+[Eight adapted adult avatars](assets/cast/README.md) include Microsoft Rocketbox textures, skeletons and neutral walks. Copyright © 2020 Microsoft. Distributed under the [MIT license](assets/cast/LICENSE.md). The city bundle uses Three.js, GLTFLoader and SkeletonUtils.
+
 ## Recordings
 
 Some planet rooms stream a real performance of the work they describe. Every one

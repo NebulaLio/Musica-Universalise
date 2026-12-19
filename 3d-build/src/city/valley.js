@@ -99,6 +99,34 @@ export function climbers(k,z,y,index){
   }
 }
 
+// Baskets of cut lavender along the cafe terraces.
+export function bouquets(k,c){
+  const r=random(241);
+  for(const sign of [-1,1])for(const [x,z,size] of [[3.33,25.93,1],[3.91,26.05,.76],[3.63,17,.87],[4.19,7.4,.91]]){
+    const height=c.level(z);
+    k.at(sign*x,height,z,0,()=>{
+      const radius=size*.294,h=size*.517;
+      k.put('hem',0xad6b47,0,h*.5,0,radius*2,h,radius*2,Math.PI);
+      for(let j=0;j<12;j++)k.hoop(j%3?0xa2684c:0xdda76e,0,(j+.5)*h/12,0,radius*(.62+j*.036),true);
+      for(let u=0;u<13;u++){
+        const a=u*TAU/13,p=Math.sin(a)*radius,q=Math.cos(a)*radius;
+        k.rod(0x653326,.61*p,.008,.61*q,p,h,q,.01);
+      }
+      for(let j=0;j<84;j++){
+        const a=r()*TAU,w=radius*Math.sqrt(r()),dx=Math.sin(a)*w,dz=Math.cos(a)*w;
+        const top=(.94+.52*r()-w*.8)*size;
+        k.rod(j%2?0x466442:0x58774c,dx*.56,h*.72,dz*.56,dx*1.5,top,dz*1.5,.004);
+        k.put('orb',0x626347,dx,h+.092,dz,.061,.41,.044,dz*3,-a,-dx*3);
+        for(let n=0;n<6;n++){
+          const s=1.43+n*.028;
+          k.dot(shade([0x8052ae,0xd483cd,0x9d73df,0x994790][j%4],.67+n*.17),dx*s,top+n*.034,dz*s,.061-.005*n,.061,.05);
+        }
+      }
+    });
+    c.block(sign*x,z,.52*size,.53*size);
+  }
+}
+
 // A double-sided catenary of pleated organza. The sewn selvedge follows the folds.
 export function drape(k,x,y,z,w,sag,seed){
   const g=new T.PlaneGeometry(1,1,56,16),p=g.attributes.position;
@@ -106,14 +134,14 @@ export function drape(k,x,y,z,w,sag,seed){
   for(let i=0;i<p.count;i++){
     const u=p.getX(i)+.5,v=p.getY(i)+.5,a=u*Math.PI;
     const wave=Math.sin(v*26+u*5+seed);
-    const h=y-sag*Math.sin(a)+v*.88+.085*wave+.37*Math.cos(a);
+    const h=y-sag*Math.sin(a)+v*.74+.089*wave+(.67-seed*.104)*Math.cos(a);
     const q=z+v*1.26+wave*.111+Math.sin(u*7)*.39;
     p.setXYZ(i,x+w*(u-.5),h,q);
     const color=shade(v===0||v===1?0xffda9c:seed%4?0xad72b6:0xd999ca,.95+wave*.28);
     colors.push(color.r,color.g,color.b);
   }
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
-  const veil=new T.Mesh(g,new T.MeshLambertMaterial({side:T.DoubleSide,transparent:true,vertexColors:true,opacity:.66,depthWrite:false}));
+  const veil=new T.Mesh(g,new T.MeshLambertMaterial({side:T.DoubleSide,transparent:true,vertexColors:true,opacity:.51,depthWrite:false}));
   veil.receiveShadow=true;k.scene.add(veil);
   for(let s of [-1,1])k.rod(bronze,x+s*w/2,y-.8,z,x+s*w/2,y+1.4,z+1.45,.047);
 }

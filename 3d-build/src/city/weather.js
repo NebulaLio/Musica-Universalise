@@ -68,6 +68,9 @@ export function atmosphere(scene,city,renderer){
   renderer.shadowMap.type=T.PCFShadowMap;
   const ambient=new T.HemisphereLight(0xffe5ff,0xd6a7a1,1.66);
   scene.add(ambient,sun);
+  const bounce=new T.DirectionalLight(0xffd8c5,.53);
+  bounce.position.set(-8,4,13);
+  if(valley)scene.add(bounce);
   const snow=city.style==='castle';
   const count=1500,p=new Float32Array(count*3),v=[];
   for(let i=0;i<count;i++)v.push([rand()*36,rand()*18,rand()*36,.7+rand()*.6]);
@@ -98,11 +101,12 @@ export function atmosphere(scene,city,renderer){
     scene.fog.color.copy(pastel).lerp(blue,night).lerp(wet,rain).lerp(fog,mist);
     scene.fog.density=.012+mist*.045+rain*.014;
     if(valley){
-      sun.intensity*=1.65;
+      bounce.intensity=.59-.44*night-.22*rain-.18*mist;
+      sun.intensity*=1.84;
       ambient.intensity=1.19-night*.39;
       ambient.color.set(0xffdeff).lerp(cool,night);
       sun.color.set(0xffcd93).lerp(cool,night);
-      scene.fog.density=.009+mist*.033+rain*.011;
+      scene.fog.density=.011+mist*.033+rain*.011;
     }
     shower.visible=!indoors&&rain>.01&&!snow&&!reduced;
     shower.material.opacity=rain*.42;

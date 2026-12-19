@@ -86,31 +86,35 @@ function violin(cello){
   return g;
 }
 
-export function strings(k,pose,beat,skin){
+export function strings(k,pose,beat,skin,rig){
   const cello=pose==='cello',size=cello?2.09:1;
   const id=cello?'cello':'violin';
   k.geos[id]??=violin(cello);
   // A shared basis places the neck, finger pads, bow hair and both wrists.
-  const Y=cello?V(.09,.962,-.26):V(.77,-.14,.63);
+  const Y=cello?V(.13,.96,-.25):V(.74,-.12+Math.sin(beat*.85)*.035,.664);
   Y.normalize();
   const X=Y.clone().cross(cello?V(0,0,1):V(-.22,.84,.48)).normalize();
   const Z=X.clone().cross(Y).normalize();
-  const origin=cello?V(0,.644,.523):V(.048,1.453,.105);
+  const origin=rig?.origin||(cello?V(0,.644,.523):V(.048,1.453,.105));
   const at=(x,y,z)=>origin.clone().addScaledVector(X,x*size).addScaledVector(Y,y*size).addScaledVector(Z,z*size);
   const root=k.root;
   k.root=new T.Matrix4().makeBasis(X,Y,Z).setPosition(origin).premultiply(root);
   k.put(id,0xffffff,0,0,0,size,size,size);
   if(cello)k.rod(0x282128,0,0,-.049,0,-.254,.018,.009);
   const sign=cello?-1:1;
-  const slide=Math.sin(beat*Math.PI*(cello?.5:1));
-  const grip=sign*(.302+slide*.162)/size;
+  const phase=beat*Math.PI*(cello?.5:1);
+  const slide=rig?Math.asin(.942*Math.cos(phase+.036*Math.sin(phase*2)))/1.229:Math.sin(phase);
+  const grip=sign*(rig?(cello?.296:.37)+slide*(cello?.168:.161):.302+slide*.162)/size;
   const end=grip-sign*(cello?.683:.727)/size;
-  const y=.183+.004*Math.cos(beat*Math.PI),z=.036;
+  const y=.183+.004*Math.cos(beat*Math.PI),z=.035;
   k.rod(0xffeac5,grip*size,y*size,z*size,end*size,y*size,z*size,.0026);
   k.rod(0x442028,grip*size+.055*sign,y*size,z*size+.019,end*size,y*size,z*size+.012,.0049);
   k.box(0x160f17,grip*size,y*size,z*size+.011,.048,.014,.024);
   k.box(gold,end*size,y*size,z*size+.007,.015,.011,.016);
   k.root=root;
+  if(rig){
+    return {at,X,Y,Z,size,sign,bow:at(grip,y,z+.012/size)};
+  }
   const stop=.413+.019*Math.sin(beat*1.57);
   const left=at(.016,stop,-.009),right=at(grip,y,z+.013/size);
   for(let j=0;j<4;j++){

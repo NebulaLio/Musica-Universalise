@@ -78,7 +78,7 @@
       this.el.showModal();
       this.show();
       this.clock=setInterval(()=>this.tick(),1000);
-      if(this.atlas.kind==='art' && window.MusicaStreet){
+      if(window.MusicaStreet){
         this.startCity=requestAnimationFrame(()=>{
           if(!this.el.open)return;
           try{

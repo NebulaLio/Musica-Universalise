@@ -127,46 +127,66 @@ const base=process.argv[2]||'http://127.0.0.1:8099/';
     console.log('Walking, phase, audio, weather, journal, return passed');
 
     await page.emulateMedia({reducedMotion:'reduce'});
-    for(let i=0;i<7;i++){
-      await enter(i);
-      const result=await page.evaluate(()=>{
-        const a=MusicUniverse.atlas, street=a.district.city;
-        const map=street.city;
-        const seen=new Set(),q=[[0,28]],key=(x,z)=>(x+34)*256+z;
-        while(q.length){
-          const [x,z]=q.pop();
-          if(seen.has(key(x,z))||!map.passable(x,z))continue;
-          seen.add(key(x,z));q.push([x+.5,z],[x-.5,z],[x,z+.5],[x,z-.5]);
-        }
-        const loops=new Set(street.crowd.actors.map(a=>a.route).filter(Boolean));
-        if(loops.size!==4)throw Error('Missing walks');
-        for(const path of loops)path.forEach(([x,z],i)=>{
-          const [u,v]=path[(i+1)%path.length];
-          const count=Math.ceil(50*Math.hypot(x-u,z-v));
-          for(let j=0;j<=count;j++){
-            if(!map.passable(x+(u-x)*j/count,z+(v-z)*j/count))throw Error('Blocked walk in '+map.id+' at '+x+','+z);
+    for(const file of ['universe-2','universe-3','classic']){
+      await page.goto(new URL(file+'.html',base).href);
+      for(let i=0;i<7;i++){
+        await enter(i);
+        const result=await page.evaluate(async()=>{
+          const a=(window.MusicUniverse||window.PopCosmos||window.MediaCosmos).atlas, street=a.district.city;
+          await street.crowd.ready;
+          await new Promise(requestAnimationFrame);
+          const actors=street.crowd.actors;
+          const rigs=actors.map(p=>p.rig);
+          if(!rigs.every(r=>r?.mesh.isSkinnedMesh && r.b.R_Finger42 && r.b.L_Finger02 && r.mesh.material.map))throw Error('Missing rig');
+          if(new Set(rigs.map(r=>r.mesh.skeleton)).size!==actors.length)throw Error('Shared skeleton');
+          if(!rigs.some(r=>r.body.visible))throw Error('Empty street');
+          const instrument=actors.find(p=>p.band||p.pose==='bow');
+          const pose=beat=>{
+            street.crowd.update(0,beat,{rain:0},null,{x:instrument.x,z:instrument.z+1.5,yaw:0},beat);
+            const bones=instrument.rig.b;
+            return ['R_Hand','R_Finger2','Spine1'].map(key=>bones[key].quaternion.clone());
+          };
+          const initial=pose(.035),frames=[.653,1.42,2.87].map(pose);
+          if(!initial.every((p,i)=>frames.some(r=>p.angleTo(r[i])>.00001)))throw Error('Stiff joint '+street.city.id);
+          if(street.city.band && actors.filter(p=>p.band).length!==6)throw Error('No band');
+
+          const map=street.city;
+          const seen=new Set(),q=[[0,28]],key=(x,z)=>(x+34)*256+z;
+          while(q.length){
+            const [x,z]=q.pop();
+            if(seen.has(key(x,z))||!map.passable(x,z))continue;
+            seen.add(key(x,z));q.push([x+.5,z],[x-.5,z],[x,z+.5],[x,z-.5]);
           }
+          const loops=new Set(street.crowd.actors.map(a=>a.route).filter(Boolean));
+          if(loops.size!==4)throw Error('Missing walks');
+          for(const path of loops)path.forEach(([x,z],i)=>{
+            const [u,v]=path[(i+1)%path.length];
+            const count=Math.ceil(50*Math.hypot(x-u,z-v));
+            for(let j=0;j<=count;j++){
+              if(!map.passable(x+(u-x)*j/count,z+(v-z)*j/count))throw Error('Blocked walk in '+map.id+' at '+x+','+z);
+            }
+          });
+          const ok=(x,z)=>map.passable(x,z)&&seen.has(key(Math.round(2*x)*.5,Math.round(2*z)*.5));
+          for(let s=0;s<6;s++){
+            street.go(s);
+            const {x,z}=street.avatar;
+            if(!ok(x,z))throw Error(map.id+' blocked entry '+s+' at '+x+' '+z);
+            if(a.active!==s||street.active!==s||street.visit.site.name!==districtFor(map.id,s).name)throw Error('Wrong station');
+            const actor=street.crowd.leads[s];
+            if(Math.hypot(x-actor.x,z-actor.z)>8.6)throw Error('No resident at '+map.id+s);
+            street.panel('talk');street.perform();
+          }
+          return [map.id,street.heard.size,seen.size,actors.length,instrument.pose];
         });
-        const ok=(x,z)=>map.passable(x,z)&&seen.has(key(Math.round(2*x)*.5,Math.round(2*z)*.5));
-        for(let s=0;s<6;s++){
-          street.go(s);
-          const {x,z}=street.avatar;
-          if(!ok(x,z))throw Error(map.id+' blocked entry '+s+' at '+x+' '+z);
-          if(a.active!==s||street.active!==s||street.visit.site.name!==districtFor(map.id,s).name)throw Error('Wrong station');
-          const actor=street.crowd.leads[s];
-          if(Math.hypot(x-actor.x,z-actor.z)>8.6)throw Error('No resident at '+map.id+s);
-          street.panel('talk');street.perform();
-        }
-        return [map.id,street.heard.size,seen.size];
-      });
-      assert.equal(result[1],6);console.log(...result);
-      // Exit before the pending Web Audio resume has settled.
-      await page.evaluate(()=>{
-        for(const sel of ['.city-journal','.city-resume','.city-back'])document.querySelector(sel).click();
-      });
-      assert.equal(await page.locator('.city-ui').count(),0);
-      assert.equal(await page.locator('.atlas-stops [aria-pressed=true]').textContent(),'06');
-      await click('.atlas-back');
+        assert.equal(result[1],6);console.log(...result);
+        // Exit before the pending Web Audio resume has settled.
+        await page.evaluate(()=>{
+          for(const sel of ['.city-journal','.city-resume','.city-back'])document.querySelector(sel).click();
+        });
+        assert.equal(await page.locator('.city-ui').count(),0);
+        assert.equal(await page.locator('.atlas-stops [aria-pressed=true]').textContent(),'06');
+        await click('.atlas-back');
+      }
     }
     await page.setViewportSize({width:3840,height:2160});
     await enter(6);

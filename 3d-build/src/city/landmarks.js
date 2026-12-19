@@ -1,5 +1,6 @@
+import {festival} from './festival.js';
 import {halls,belvedere} from './halls.js';
-import {drape,climbers} from './valley.js';
+import {drape,climbers,bouquets} from './valley.js';
 import {workshop} from './workshops.js';
 import {lotus} from './water.js';
 import {hall} from './square.js';
@@ -211,6 +212,7 @@ function stage(k,c,x,y,z,id){
 }
 
 export function landmarks(k,c){
+  if(c.band)return festival(k,c);
   const {level,style,stone}=c,r=k.random;
   const effects=[];
   if(style==='orbit')halls(k,c);
@@ -219,6 +221,7 @@ export function landmarks(k,c){
     kiosk(k,c,x,level(z),z-2.8,i+3);
   }
   if(style==='orbit'){
+    bouquets(k,c);
     // A seven-beat arcade, then an observatory hovering above the canal.
     for(let i=0;i<7;i++){
       const z=22-i*3.37;

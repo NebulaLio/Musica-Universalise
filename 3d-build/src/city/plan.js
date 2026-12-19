@@ -11,7 +11,29 @@ export const profiles={
   modern:       ['十二星谷',0xd3c7ad,0x354761,0xb34c38,0x216865,0x94e6ed,0x327db0,'lake',1.3,2,5],
   contemporary: ['暮光環城',0xf3d5c6,0x5a516d,0x945490,0x583979,0xcc83ff,0x65569a,'orbit',1.1,1,6]
 };
+// The street concert programme pairs a skyline, a tempo and six live parts.
+// G = guitar, T = trumpet, D = decks, V = violin.
+const festivals={
+  blues:     ['三角洲渡口',0xc8946b,0x383552,0x327ca3,0x9abfeb,0x45527a,1,0,74,'GGGTGG'],
+  jazz:      ['月臺銅管街',0xdca181,0x322842,0x965060,0xffc477,0x483671,2,1,112,'TGTTVG'],
+  rock:      ['峽谷車庫城',0xb38674,0x392133,0xbe313a,0xff7f63,0x784966,0,2,124,'GGGDGG'],
+  soul:      ['南岸錄音街',0xf0b393,0x553944,0x9c4362,0xffaf86,0x9d5271,1,3,96,'TGGTGT'],
+  hiphop:    ['高架下街場',0xb28887,0x242d46,0x3445b1,0xf9c563,0x524989,0,4,91,'DDDGTG'],
+  electronic:['弧光港',0x9dbfce,0x253660,0x474ad3,0x74f7ff,0x282664,2,5,128,'DDVDDG'],
+  pop:       ['星光大道',0xf7c3b8,0x633978,0xb5448c,0xff96de,0x8746b0,1,6,108,'GDVDTG'],
+  vinyl:     ['漆盤工坊',0xd4af92,0x523837,0x7b4252,0xefc278,0x754568,0,1,84,'DGTDGD'],
+  radio:     ['長波電台城',0xe6d2a2,0x434358,0x3c6268,0x80eddd,0x415979,1,2,99,'TVGGTD'],
+  cassette:  ['磁帶巷',0xffcab0,0x5a4368,0x883e64,0xff7095,0x7a487b,0,3,106,'DGGDGD'],
+  tv:        ['彩光攝影棚',0xf4cdb1,0x403466,0xb93a60,0x67dcf2,0x484690,1,4,116,'TGDDVT'],
+  film:      ['銀幕港',0xd3ad93,0x433853,0x973456,0xffd295,0x3b3965,2,0,72,'VVTVVG'],
+  game:      ['像素街機城',0x9facbd,0x393070,0x2c3782,0x5ceec4,0x432981,1,5,136,'DGDVDD'],
+  internet:  ['雲端直播街',0xb69fce,0x2d345a,0x6338b5,0x75dcff,0x544289,2,6,120,'DGDVGD']
+};
+for(const [id,[name,stone,roof,silk,flower,sky,water,seed]] of Object.entries(festivals)){
+  profiles[id]=[name,stone,roof,silk,0x3b5055,flower,sky,'festival',.45+seed*.13,water,seed];
+}
 export function plan(id){
+  const bpm=festivals[id]?.[8],band=festivals[id]?.[9];
   const [name,stone,roof,silk,leaves,flower,sky,style,rise,water,seed]=profiles[id];
   const level=z=>rise*(clamp((15-z)/11,0,1)+clamp((-10-z)/11,0,1));
   const boxes=[];
@@ -70,7 +92,7 @@ export function plan(id){
     if(!roads.some(c=>Math.abs(x-c)<5.4-pad) && !rows.some(c=>Math.abs(z-c)<5.45-pad))return false;
     return !boxes.some(([cx,cz,w,d])=>Math.abs(x-cx)<w+pad && Math.abs(z-cz)<d+pad);
   }
-  return {id,name,stone,roof,silk,leaves,flower,sky,style,rise,water,seed,level,block,passable,height,rooms,roomAt,gallery,bridge,doors};
+  return {id,bpm,band,name,stone,roof,silk,leaves,flower,sky,style,rise,water,seed,level,block,passable,height,rooms,roomAt,gallery,bridge,doors};
 }
 export function random(seed){
   let n=(seed+1)*48271;

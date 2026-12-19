@@ -22,11 +22,17 @@
 
 ![當代紫藤弦樂廳裡的演奏者和譜架](readme-assets/strings.webp)
 
-藝術音樂的七顆行星各有一座可步行的城市。走近演奏者，聲音會隨你的位置和朝向改變。與居民合奏後，離開也聽得見他們的聲部。每座城有六個聲部，進度會保存在目前的瀏覽器裡。
+## 街角的演奏者
+
+藝術音樂、流行和媒介三個宇宙的 21 顆行星，共有 126 個步行地點。選擇「漫步城市」就能走近樂手。試試在「藍調」看吉他手的掃弦，在「爵士」看小號的活塞，或到「嘻哈」看 DJ 在兩張唱片之間切換。流行與媒介的露天舞台以地點原畫作為佈景。
+
+居民使用 [Microsoft Rocketbox 的八款成人模型](assets/cast/README.md)。走路用原有的步行動畫。演奏時，程式根據拍點和樂器的位置，即時計算肩、肘、手腕與手指的動作。開啟系統的「減少動態效果」會讓演奏者保持靜止。
+
+走近演奏者，聲音會隨你的位置和朝向改變。與居民合奏後，離開也聽得見他們的聲部。每座城有六個聲部，進度會保存在目前的瀏覽器裡。
 
 - 用 `W A S D` 行走、按住 `Shift` 加速，按住滑鼠向左或向右移動，視角會跟著轉。也可以點地面向前走。手機左手推搖桿，右手滑動環視。
 - 靠近居民按 `E` 交談，按 `M` 開地圖。點天氣按鈕能切換晚霞、星夜、雲霧和雨雪。
-- 「手記」可以查看原畫、操作《潮汐之間》的五個聲部、進入音樂檔案。沒有 WebGL 2 時，從藝術音樂頁進入地點會直接開啟圖文現場。
+- 「手記」可以查看原畫、操作《潮汐之間》的五個聲部、進入音樂檔案。沒有 WebGL 2 時，從三個宇宙進入地點會直接開啟圖文現場。
 
 ## 巴洛克的緋幕劇院
 
@@ -68,7 +74,7 @@ python -m http.server 8000 --bind 127.0.0.1
 <summary><strong>開發入口與素材說明</strong></summary>
 
 - [3d-build/src/nexus.js](3d-build/src/nexus.js) 控制主星圖。修改後在 [3d-build/](3d-build/) 執行 `pnpm install` 和 `pnpm build`，重新產生 `nexus.bundle.js`。
-- [城市程式](3d-build/src/city/)使用 Three.js。單獨更新城市時，從根目錄執行 `pnpm --dir 3d-build run city` 產生 `city.bundle.js`。有 Playwright 與 Chrome 的環境可執行 `node _tools/check-cities.cjs http://localhost:8000/` 檢查七座城的路線、音訊、觸控與返回流程。
+- [城市程式](3d-build/src/city/)使用 Three.js。單獨更新城市時，從根目錄執行 `pnpm --dir 3d-build run city` 產生 `city.bundle.js`。有 Playwright 與 Chrome 的環境可執行 `node _tools/check-cities.cjs http://localhost:8000/` 檢查 21 顆行星的路線、人物骨架、音訊、觸控與返回流程。
 - [planet-atlas.js](planet-atlas.js) 負責行星與地點選擇，[visit.js](visit.js) 處理現場互動。[studio.js](studio.js) 和 [tides.js](tides.js) 負責創聲星編輯器及播放。
 - [錄音目錄](audio/manifest.json)　·　[第三方元件與錄音說明](THIRD_PARTY_NOTICES.md)
 

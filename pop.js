@@ -1398,6 +1398,7 @@
   }
 
   window.PopCosmos = {
+    atlas,
     genres: GENRES,
     galaxy,
     openWorld

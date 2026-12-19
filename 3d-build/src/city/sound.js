@@ -1,3 +1,4 @@
+import {noteAt} from './band.js';
 import {phrase} from './chamber.js';
 import {clamp,sites} from './plan.js';
 
@@ -16,7 +17,7 @@ export class CitySound{
   constructor(city){
     this.city=city;
     this.on=false;
-    this.beat=30/[66,79,102,94,72,86,90][city.seed];
+    this.beat=30/(city.bpm||[66,79,102,94,72,86,90][city.seed]);
   }
   start(){
     if(!this.ac){
@@ -91,7 +92,28 @@ export class CitySound{
     if(this.on)this.note(this.bus,36+Math.random()*3,this.ac.currentTime,.125,.077+Math.random()*.032,'triangle');
   }
   clock(){
-    return this.ac ? this.step*this.beat+this.ac.currentTime-this.next : 0;
+    return this.ac ? Math.max(0,this.step*this.beat+this.ac.currentTime-this.next) : 0;
+  }
+  concert(i,n,root,at){
+    const out=this.lanes[i].gain,part=this.city.band[i],beat=this.beat;
+    const pitch=root+noteAt(n/2);
+    if(part==='D'){
+      if(!(n%2)){
+        const kick=this.ac.createOscillator(),vol=this.ac.createGain();
+        kick.frequency.setValueAtTime(131,at);
+        kick.frequency.exponentialRampToValueAtTime(43,at+.12);
+        vol.gain.setValueAtTime(.38,at);
+        vol.gain.exponentialRampToValueAtTime(.0001,at+.31);
+        kick.connect(vol).connect(out);kick.start(at);kick.stop(at+.33);
+      }else this.note(out,root-12+(n%4===3?7:0),at,beat*1.31,.23,'triangle');
+    }else if(part==='G'){
+      const down=n%2===0;
+      [0,7,12].forEach((k,j)=>this.note(out,pitch+(down?k:12-k),at+j*.016,beat*(down?2.25:1.2),down?.12:.049,'triangle'));
+    }else if(!(n%2)){
+      this.note(out,pitch+12,at,beat*2.24,.19,'triangle');
+      this.note(out,pitch+24,at+.012,beat*1.77,part==='T'?.097:.039);
+      this.note(out,pitch+31,at+.023,beat*1.58,part==='T'?.054:.02);
+    }
   }
   mix(p,heard,wet){
     if(!this.on)return;
@@ -117,6 +139,7 @@ export class CitySound{
       if(hall&&n%2===0)phrase(this,room.site,n>>1,this.next);
       const base=48+[2,5,0,7,1,4,2][seed]+modes[seed][(n>>3)%4];
       parts.forEach((line,i)=>{
+        if(this.city.band){this.concert(i,n,base,this.next);return;}
         let interval=line[(n+((i*seed)%4))%8];
         if(!interval)return;
         if((seed===0||seed===4)&&interval===16)interval--;
