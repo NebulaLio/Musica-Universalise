@@ -102,7 +102,10 @@ const base=process.argv[2]||'http://127.0.0.1:8099/';
         return [map.id,street.heard.size,seen.size];
       });
       assert.equal(result[1],6);console.log(...result);
-      await click('.city-back');
+      // Exit before the pending Web Audio resume has settled.
+      await page.evaluate(()=>{
+        for(const sel of ['.city-journal','.city-resume','.city-back'])document.querySelector(sel).click();
+      });
       assert.equal(await page.locator('.city-ui').count(),0);
       assert.equal(await page.locator('.atlas-stops [aria-pressed=true]').textContent(),'06');
       await click('.atlas-back');

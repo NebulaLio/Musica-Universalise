@@ -37,14 +37,26 @@ export class CitySound{
       });
       this.next=0;this.step=0;
     }
-    this.ac.resume();
-    this.on=true;
+    this.setPlayback(true);
   }
-  stop(){
-    if(this.ac)this.ac.suspend();
+  stop(){this.setPlayback(false);}
+  async setPlayback(on){
+    this.on=on;
+    const ac=this.ac;
+    if(!ac)return;
+    try{
+      if(on)await ac.resume();else await ac.suspend();
+    }catch(error){
+      // Leaving during a journal transition cancels pending audio commands.
+      if(this.ac===ac||error.name!=='InvalidStateError')throw error;
+    }
+  }
+  dispose(){
+    const ac=this.ac;
     this.on=false;
+    this.ac=null;
+    ac?.close();
   }
-  dispose(){this.on=false;this.ac?.close();}
   note(out,key,at,length,level,wave='sine'){
     const ac=this.ac,tone=ac.createOscillator(),amp=ac.createGain();
     tone.type=wave;tone.frequency.value=440*2**((key-69)/12);
