@@ -6,14 +6,26 @@
 
 ![主星圖，左側是藝術音樂，右側是流行宇宙，下方是媒介宇宙，中央是創聲星](readme-assets/nexus.webp)
 
-## 第一站，巴洛克的緋幕劇院
+## 走過當代的七道石門
+
+在[藝術音樂](https://nebulalio.github.io/Musica-Universalise/classic.html)選「當代」→「循環石門」→「漫步城市」。開啟聲音，沿著主街直走。每穿過一道門，左右兩排燈和兩道琴音就多錯開一點。到第七道門時，兩句剛好相差一拍。打開地圖前往「回環測量所」，和測量員一起校準，聽它們重新合拍。
+
+![當代的暮光環城，步行者和弦樂手站在藤花垂落的拱門下，街道盡頭是星野銀幕](readme-assets/city.webp)
+
+藝術音樂的七顆行星各有一座可步行的城市。走近演奏者，聲音會隨你的位置和朝向改變。與居民合奏後，離開也聽得見他們的聲部。每座城有六個聲部，進度會保存在目前的瀏覽器裡。
+
+- 用 `W A S D` 行走、按住 `Shift` 加速，拖曳環視。也可以點地面向前走。手機左手推搖桿，右手滑動環視。
+- 靠近居民按 `E` 交談，按 `M` 開地圖。點天氣按鈕能切換晚霞、星夜、雲霧和雨雪。
+- 「手記」可以查看原畫、操作《潮汐之間》的五個聲部、進入音樂檔案。沒有 WebGL 2 時，從藝術音樂頁進入地點會直接開啟圖文現場。
+
+## 巴洛克的緋幕劇院
 
 在主星圖按 `1` 前往「藝術音樂」，選第 03 顆行星 **巴洛克**。拖曳星球能轉到背面，也可以用下方的 `01` 到 `06` 逐站切換。
 
 | 01　選擇地點 | 02　走進現場 |
 | --- | --- |
 | ![巴洛克行星上的緋幕劇院、潮汐水城與金管聖殿，右側有實錄播放鍵](readme-assets/baroque.webp) | ![緋幕劇院的歌劇女伶與吊景師，畫面下方有升起緋幕的按鈕](readme-assets/theatre.webp) |
-| 選「緋幕劇院」，按播放鍵聽蒙特威爾第的《L’Orfeo》開場曲。 | 點「走進現場」，找出歌劇女伶和吊景師。試著「升起緋幕」，再去紅幕機關房。 |
+| 選「緋幕劇院」，按播放鍵聽蒙特威爾第的《L’Orfeo》開場曲。 | 點「漫步城市」，打開「手記」找出歌劇女伶和吊景師。試著「升起緋幕」，再去紅幕機關房。 |
 
 每座宇宙有 7 顆行星，每顆有 6 處地點，合計 **21 顆行星、126 處場景**。還可以試試另外兩條路線，分別走進錄音室和電影片場。
 
@@ -46,6 +58,7 @@ python -m http.server 8000 --bind 127.0.0.1
 <summary><strong>開發入口與素材說明</strong></summary>
 
 - [3d-build/src/nexus.js](3d-build/src/nexus.js) 控制主星圖。修改後在 [3d-build/](3d-build/) 執行 `pnpm install` 和 `pnpm build`，重新產生 `nexus.bundle.js`。
+- [城市程式](3d-build/src/city/)使用 Three.js。單獨更新城市時，從根目錄執行 `pnpm --dir 3d-build run city` 產生 `city.bundle.js`。有 Playwright 與 Chrome 的環境可執行 `node _tools/check-cities.cjs http://localhost:8000/` 檢查七座城的路線、音訊、觸控與返回流程。
 - [planet-atlas.js](planet-atlas.js) 負責行星與地點選擇，[visit.js](visit.js) 處理現場互動。[studio.js](studio.js) 和 [tides.js](tides.js) 負責創聲星編輯器及播放。
 - [錄音目錄](audio/manifest.json)　·　[第三方元件與錄音說明](THIRD_PARTY_NOTICES.md)
 

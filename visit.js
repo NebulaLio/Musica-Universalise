@@ -41,7 +41,7 @@
         if(e.key==='Escape') {
           e.preventDefault();
           e.stopPropagation();
-          if(!e.repeat)this.close();
+          if(!e.repeat){if(this.city)this.city.back();else this.close();}
         }
       };
       find('.listen').onclick=()=>{this.close();atlas.enter();};
@@ -78,13 +78,30 @@
       this.el.showModal();
       this.show();
       this.clock=setInterval(()=>this.tick(),1000);
+      if(this.atlas.kind==='art' && window.MusicaStreet){
+        this.startCity=requestAnimationFrame(()=>{
+          if(!this.el.open)return;
+          try{
+            this.city=new MusicaStreet(this);
+            this.city.start();
+          }catch(error){
+            console.warn('City unavailable, using the illustrated visit.',error);
+            this.stopCity();
+          }
+        });
+      }
       if(!reduced)this.drift();
     }
-    move(delta) {
+    stopCity(){
+      this.city?.destroy();
+      this.city=null;
+    }
+    move(delta,walking=false) {
       const atlas=this.atlas;
       atlas.select((atlas.active+delta)%6);
       atlas.project(atlas.coords[atlas.active][0]);
       this.show();
+      if(!walking)this.city?.land(atlas.active);
     }
     show(){
       const {world,active:i,index,kind}=this.atlas, branch=i%3;
@@ -145,6 +162,7 @@
       el.classList.add('lit');
       find('p').textContent=this.site.result;
       find('.cue').textContent='再次'+this.site.action;
+      this.city?.join(this.atlas.active);
       Tides.enabled[feature]=true;
       this.play(true);
       this.sync();
@@ -164,7 +182,7 @@
       let last=0;
       const draw=now=>{
         this.frame=requestAnimationFrame(draw);
-        if(now-last<40 || document.hidden)return;
+        if(now-last<40 || document.hidden || (this.city&&!this.city.reading))return;
         last=now;
         const w=Math.min(1920,innerWidth),h=Math.round(innerHeight*w/innerWidth);
         if(canvas.width!==w || canvas.height!==h){canvas.width=w;canvas.height=h;}
@@ -183,6 +201,8 @@
       this.frame=requestAnimationFrame(draw);
     }
     close(){
+      cancelAnimationFrame(this.startCity);
+      this.stopCity();
       clearInterval(this.clock);
       cancelAnimationFrame(this.frame);
       Tides.stop();

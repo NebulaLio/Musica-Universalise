@@ -344,7 +344,7 @@
       this.find('#place-title').textContent=site.name;
       this.find('.place-copy p').textContent=site.story;
       this.find('.on-air').textContent=site.roles[0]+site.work[0];
-      this.find('.atlas-visit span').textContent='走進現場';
+      this.find('.atlas-visit span').textContent=this.kind==='art' && window.MusicaStreet?'漫步城市':'走進現場';
       this.find('.atlas-enter span').textContent='探索'+this.world.worldName+'的音樂';
       this.find('.atlas-flip').textContent=(i>=3?'轉到正面':'轉到背面')+' ↻';
       if(!reduced.matches) this.find('.place-art').animate([{opacity:.45},{opacity:1}],{duration:260});

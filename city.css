@@ -1,0 +1,105 @@
+/* A quiet perimeter for the walk. Keep the original illustrated visit in the journal. */
+.visit.roaming:not(.reading) {overflow:hidden}
+.visit.roaming:not(.reading)>:not(.city-view,.city-ui),
+.visit.roaming:not(.reading)::before,.visit.reading .city-view,
+.visit.reading .city-ui>:not(.city-resume),.visit:not(.reading) .city-resume,.city-ui [hidden] {display:none!important}
+.visit canvas.city-view {position:fixed;inset:0;pointer-events:auto;touch-action:none;cursor:grab;outline:0}
+.visit canvas.city-view:active {cursor:grabbing}
+.city-ui {
+  --edge:clamp(20px,3.6vw,130px);
+  position:fixed;inset:0;pointer-events:none;z-index:3;
+  background:linear-gradient(#090920b8,transparent 20%,transparent 78%,#060516c4);
+  color:#fff8eb;font:clamp(14px,1.04vw,35px)/1.5 var(--sans);
+  text-shadow:0 2px 6px #121123;user-select:none;
+}
+.visit.reading .city-ui {background:none}
+.visit .city-ui button {
+  display:inline-flex;gap:.63em;align-items:center;justify-content:center;
+  min-height:2.92em;border:1px solid #fff5;padding:.62em .96em;
+  border-radius:.36em;cursor:pointer;pointer-events:auto;
+  background:#0f1024ae;backdrop-filter:blur(14px);color:#fff7e8;touch-action:manipulation;
+  transition:background .23s;
+}
+.visit .city-ui button:hover,.visit .city-ui button:focus-visible,.visit .city-ui button[aria-pressed=true] {
+  background:#27233bee;color:#ffe5b2;border-color:#ffd693;text-decoration:none;
+}
+.city-ui svg {width:1.38em;height:1.38em;flex:none}
+.city-bar,.city-tools,.city-dock,.city-parts,.city-parts>div {display:flex;align-items:center;gap:.65em}
+.city-bar,.city-dock {position:absolute;left:var(--edge);right:var(--edge)}
+.city-bar {top:max(3.5vh,env(safe-area-inset-top));gap:1.68em}
+.city-heading small,.city-dock small,.city-sheet small {font: .84em var(--mono);letter-spacing:.18em;color:#ffe5b9}
+.city-heading>div {font:400 1.95em/1.4 var(--serif);letter-spacing:.18em}
+.city-tools {margin-left:auto}
+.city-weather b {font-weight:400}
+.city-dock {justify-content:space-between;bottom:max(4.5vh,env(safe-area-inset-bottom));letter-spacing:.07em}
+.city-guide {font-size:.95em}
+.city-guide span+span,.city-stick {display:none}
+.city-parts>div {gap:.49em;margin:0 .38em}
+.city-parts i {height:.6em;width:.6em;rotate:45deg;border:1px solid #ffecca;background:#17162a66}
+.city-parts i.lit {background:#ffe4a9;box-shadow:0 0 10px #ffc67d}
+.visit .city-ui .city-tag {
+  position:absolute;transform:translate(-50%,-100%);min-height:0;background:#1a1427a8;
+  border-color:#ffdfa299;padding:.28em .89em;font-size:.94em;letter-spacing:.16em;
+}
+.city-tag:after {content:"";position:absolute;top:calc(100% + .49em);left:50%;translate:-50%;
+  width:.56em;height:.56em;rotate:45deg;background:#ffe7ae;box-shadow:0 0 0 3px #2a202a80,0 0 14px #ffd15e}
+.city-interact,.city-status {position:absolute;left:50%;translate:-50%;bottom:10vh;white-space:nowrap}
+.city-talk kbd {font:1em var(--mono);padding:.12em .46em;border:1px solid #ffe9bd88;border-radius:.23em;color:#ffdda5}
+.city-status {bottom:19vh;white-space:normal;text-align:center;width:max-content;max-width:80vw;background:#151020dc;padding:.56em 1.16em;color:#ffefca}
+.city-status:empty {display:none}
+.city-ui:has(.city-sheet:not([hidden])) :is(.city-status,.city-interact,.city-tag) {display:none}
+.city-sheet {
+  pointer-events:auto;position:absolute;right:var(--edge);top:50%;translate:0 -47%;width:min(26em,92vw);
+  max-height:73svh;overflow:auto;background:linear-gradient(140deg,#252239f5,#0b0e21ee);
+  backdrop-filter:blur(24px);border:1px solid #f8dea966;border-radius:.55em;
+  padding:1.8em;box-shadow:0 12px 70px #11102855;
+}
+.city-detail strong {display:block;font:400 2.2em var(--serif);margin:.62em 0;letter-spacing:.1em}
+.city-detail>div {line-height:1.95;color:#f9eddf;margin-bottom:1.7em}
+.visit .city-ui .city-dismiss {position:absolute;right:.5em;top:.46em;background:none;border:0;font:1.5em var(--sans);padding:.2em .4em;min-height:1em}
+.visit .city-ui .city-act {background:#ffe4b5;color:#21192d;width:100%;text-shadow:none}
+.city-map svg {display:block;margin:.78em auto;width:100%;height:clamp(125px,33svh,26em)}
+.city-map g {cursor:pointer;fill:#372d48;stroke:#ffe0a6;stroke-width:.3}
+.city-map g text {font:4.6px var(--mono);text-anchor:middle;fill:#ffe0a6;stroke:none}
+.city-map g.here,.city-map g:hover {fill:#ffe8bf}
+.city-map g.here text,.city-map g:hover text {fill:#101325}
+.city-stops {display:grid;grid-template-columns:1fr 1fr;gap:.54em}
+.visit .city-stops button {padding:.51em .3em;font-size:.95em;white-space:nowrap;letter-spacing:.02em}
+.visit .city-stops .here {border-color:#ffd694;color:#ffd694}
+.city-stops .lit::after {content:'◆';font-size:.75em;color:#ffe8af}
+.city-footnote {font-size:.78em;margin-top:1.25em;text-align:center;color:#d3ccde}
+.city-ui .city-resume {position:absolute;top:13%;left:5%}
+@media(pointer:coarse),(max-width:900px){
+  .city-ui {--edge:16px;font-size:14px}
+  .city-guide span:first-child,.city-tools span,.city-back span,.city-talk kbd {display:none}
+  .city-guide span+span {display:inline}
+  .city-bar {gap:12px}
+  .city-heading small {letter-spacing:.06em}
+  .city-heading>div {font-size:1.45em}
+  .city-tools {gap:5px}
+  .visit .city-ui .city-tools button,.visit .city-ui .city-back {padding:.5em;min-width:39px}
+  .city-stick {display:grid;place-content:center;position:absolute;bottom:13vh;left:5vw;width:112px;height:112px;
+    pointer-events:auto;touch-action:none;background:#1e172c62;border:1px solid #fff8;border-radius:50%}
+  .city-stick i {width:46px;height:46px;border:1px solid #ffe8bd;background:#ffebc685;border-radius:50%}
+  .city-interact {left:auto;right:5vw;translate:none;bottom:14vh}
+  .city-status {bottom:34vh}
+  .city-sheet {max-height:68svh;padding:1.4em;right:50%;translate:50% -45%}
+  .city-dock {font-size:12px}
+  .city-parts>div {gap:5px}
+  .city-resume {font-size:12px}
+}
+@media(max-width:600px) {
+  .city-tools {position:absolute;right:0;top:0}
+  .city-heading {position:absolute;top:4.25em;left:0}
+  .city-dock {gap:.2em;flex-wrap:wrap}
+  .city-sheet {width:calc(100vw - 28px)}
+  .city-ui .city-resume {top:9%}
+}
+@media(max-height:560px){
+  .city-bar {top:10px}
+  .city-stick {width:90px;height:90px}
+  .city-guide,.city-heading small {display:none}
+  .city-sheet {max-height:80svh;translate:50% -42%}
+  .city-ui .city-resume {top:18%}
+  .city-status {bottom:40vh}
+}

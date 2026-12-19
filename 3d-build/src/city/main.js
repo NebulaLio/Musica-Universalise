@@ -1,0 +1,415 @@
+import {signals} from './signals.js';
+import * as T from 'three';
+import {plan,sites,clamp} from './plan.js';
+import {Kit,V,lit} from './kit.js';
+import {skyline} from './streets.js';
+import {landmarks} from './landmarks.js';
+import {atmosphere} from './weather.js';
+import {crowd} from './people.js';
+import {CitySound} from './sound.js';
+import {hud} from './hud.js';
+
+const dialogue=[
+  '聽，第一道門還跟得上我的腳步。試著往前走七道門，兩列琴音會逐漸錯開。到西邊的測量所就能校回來。',
+  '霧越厚，船就越靠耳朵認路。我把長音送出去，你留意雲上那盞光。',
+  '我們今晚放映的日出，配的是黃昏的弦樂。換個鏡頭，看看天空怎麼回應。',
+  '我把石門兩側的時間寫在這裡。現在把第二句移回第一拍，再走一次試試。',
+  '站在這裡可以聽見風鑽過銅管。我想把那一縷泛音送給燈塔員。',
+  '只差最後一格了。接上它，銀幕上的清晨就會跟這座城的星夜相遇。'
+];
+
+class Street {
+  constructor(visit){
+    this.visit=visit;
+    this.abort=new AbortController();
+    this.soundOn=false;
+  }
+  start(){
+    const visit=this.visit,el=visit.el;
+    const c=this.city=plan(visit.atlas.world.id);
+    const canvas=this.canvas=document.createElement('canvas');
+    const context=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'});
+    if(!context)throw Error('WebGL 2 unavailable');
+    const renderer=this.renderer=new T.WebGLRenderer({canvas,context});
+    canvas.className='city-view';
+    canvas.tabIndex=0;canvas.setAttribute('aria-label','步行探索，W A S D 移動，拖曳環視，E 交談，M 地圖');
+    el.append(canvas);
+    const scene=this.scene=new T.Scene();
+    const camera=this.camera=new T.PerspectiveCamera(63,1,.055,265);
+    camera.rotation.order='YXZ';
+    const k=new Kit(scene,c.seed);
+    this.sky=atmosphere(scene,c,renderer);
+    this.ground=skyline(k,c);
+    this.effects=landmarks(k,c);
+    k.finish();
+    this.glow=k.lights();
+    this.crowd=crowd(scene,c);
+    this.sound=new CitySound(c);
+    this.sound.phase=0;
+    this.signals=signals(scene,c,this.sound.beat);
+    this.weather=c.style==='castle'?3:c.style==='bells'?1:0;
+    this.time=0;this.pulse=0;this.phase=0;this.gates=new Set();
+    this.avatar={x:0,z:0,yaw:0,pitch:0};
+    this.keys=new Set();
+    this.axis={x:0,z:0};
+    this.distance=0;this.nextStep=.62;
+    this.heard=new Set();
+    try{
+      const stored=JSON.parse(localStorage.getItem('musica.city.'+c.id));
+      if(Array.isArray(stored))this.heard=new Set(stored.filter(i=>Number.isInteger(i)&&i>=0&&i<6));
+    }catch{}
+    this.media=matchMedia('(prefers-reduced-motion: reduce)');
+    this.hud=hud(visit,c);
+    this.hud.updateParts(this.heard);
+    this.bind();
+    this.resize();
+    this.land(visit.atlas.active);
+    this.setWeather(this.weather);
+    this.last=performance.now();
+    this.frame(this.last);
+    el.classList.add('roaming');
+    canvas.focus({preventScroll:true});
+  }
+  resize(){
+    const w=innerWidth,h=innerHeight;
+    const scale=Math.min(devicePixelRatio,Math.sqrt(4850000/(w*h)),1.8);
+    this.renderer.setSize(Math.round(w*scale),Math.round(h*scale),false);
+    this.camera.aspect=w/h;
+    this.camera.fov=w<h?76:62;
+    this.camera.updateProjectionMatrix();
+    this.glow.pixels.value=h*scale;
+  }
+  land(i){
+    const [x,z]=sites[i],p=this.avatar;
+    p.x=x;p.z=z+5.92;
+    p.yaw=i===1&&['orbit','castle','canal'].includes(this.city.style)?.63:0;
+    p.pitch=i===1?.22:.124;
+    if(i===1&&this.city.style==='orbit'){
+      p.x=-1.5;p.yaw=.72;p.pitch=.226;
+    }
+    if(i===0 && ['canal','castle','palace','garden','bells'].includes(this.city.style)){
+      p.x=5.8;p.z=22.3;p.yaw=-1.56;p.pitch=.16;
+    }
+    if(i===0 && this.city.style==='lake'){
+      p.x=.21;p.z=27.4;p.yaw=0;p.pitch=-.036;
+    }
+    clearTimeout(this.timer);
+    this.hud.find('status').textContent='';
+    this.active=i;
+    this.hud.heading(i);
+    this.resetInput();
+    this.hide();
+  }
+  go(i){
+    this.visit.move(i-this.visit.atlas.active);
+    this.canvas.focus({preventScroll:true});
+  }
+  resetInput(){
+    this.keys.clear();
+    this.axis.x=this.axis.z=0;
+    this.drag=null;this.joy=null;this.target=null;
+    this.hud.find('stick i').style.transform='';
+  }
+  message(text){
+    const note=this.hud.find('status');
+    note.textContent=text;
+    clearTimeout(this.timer);
+    this.timer=setTimeout(()=>note.textContent='',4600);
+  }
+  setWeather(i){
+    this.weather=i;
+    this.hud.find('weather b').textContent=this.sky.names[i];
+    this.nextWeather=this.time+110;
+  }
+  music(on){
+    this.soundOn=on;
+    this.muted=!on;
+    if(on)this.sound.start();else this.sound.stop();
+    this.hud.find('music').setAttribute('aria-pressed',on);
+    this.hud.find('music span').textContent=on?'聲音開啟':'開啟聲音';
+  }
+  journal(on){
+    const el=this.visit.el;
+    this.reading=on;
+    el.classList.toggle('reading',on);
+    if(on){
+      this.hide();
+      this.resetInput();
+      this.sound.stop();
+      this.visit.find('.cue').focus({preventScroll:true});
+    }else{
+      Tides.stop();this.visit.sync();
+      if(this.soundOn)this.sound.start();
+      this.canvas.focus({preventScroll:true});
+    }
+  }
+  panel(type){
+    this.resetInput();
+    this.popup=type;
+    const {find}=this.hud;
+    find('sheet').hidden=false;
+    find('detail').hidden=type!=='talk';
+    find('map').hidden=type!=='map';
+    find('nav').setAttribute('aria-expanded',type==='map');
+    if(type==='talk'){
+      const s=this.visit.site,i=this.active;
+      find('detail small').textContent=s.name+'　/　'+s.roles[0];
+      find('detail strong').textContent=s.action;
+      find('detail div').textContent=this.city.style==='orbit'?dialogue[i]:'我正在'+s.work[0]+'。'+s.story;
+      find('act').textContent=(this.heard.has(i)?'再次':'')+s.action+'　♪';
+      find('act').focus({preventScroll:true});
+    }else find('dismiss').focus({preventScroll:true});
+  }
+  hide(){
+    this.popup=null;
+    this.hud.find('sheet').hidden=true;
+    this.hud.find('nav').setAttribute('aria-expanded',false);
+  }
+  back(){
+    if(this.reading)this.journal(false);
+    else if(this.popup){this.hide();this.canvas.focus({preventScroll:true});}
+    else this.visit.close();
+  }
+  perform(){
+    const i=this.active;
+    if(!this.soundOn&&!this.muted)this.music(true);
+    this.join(i);
+    this.visit.cues.set(this.visit.key,this.visit.site);
+    this.visit.el.classList.add('lit');
+    this.visit.find('.cue').textContent='再次'+this.visit.site.action;
+    this.visit.find('p').textContent=this.visit.site.result;
+    this.visit.lastLook=Date.now();
+    Tides.enabled[this.visit.feature]=true;
+    this.visit.sync();
+    this.sound.cue(i);
+    this.hide();
+    const result=this.city.style==='orbit'&&i===3?'校準完成。走過下一道石門前，兩道琴音會保持同步。':this.visit.site.result;
+    this.message(result+(this.heard.size===6?'　六個聲部已合奏。':''));
+    this.canvas.focus({preventScroll:true});
+  }
+  join(i){
+    this.heard.add(i);
+    try{localStorage.setItem('musica.city.'+this.city.id,JSON.stringify([...this.heard]));}catch{}
+    this.hud.updateParts(this.heard);
+    this.pulse=1;this.lastCue=i;
+    if(this.city.style==='orbit'){
+      if(i===0){this.offset=3.5;this.phase=3.5;this.gates.clear();}
+      if(i===3){this.offset=0;this.phase=0;this.gates.clear();}
+      if(i===2||i===5)this.setWeather(this.weather===1?0:1);
+      if(i===4)this.setWeather(2);
+    }
+    this.sound.phase=this.phase;
+  }
+  bind(){
+    const {ui,find}=this.hud,canvas=this.canvas;
+    const on=(el,name,fn)=>el.addEventListener(name,fn,{signal:this.abort.signal});
+    find('back').onclick=()=>this.visit.close();
+    find('music').onclick=()=>this.music(!this.soundOn);
+    find('weather').onclick=()=>this.setWeather((this.weather+1)%4);
+    find('journal').onclick=()=>this.journal(true);
+    find('resume').onclick=()=>this.journal(false);
+    find('nav').onclick=()=>this.popup==='map'?this.hide():this.panel('map');
+    find('dismiss').onclick=()=>this.back();
+    find('talk').onclick=find('tag').onclick=()=>this.panel('talk');
+    find('act').onclick=()=>this.perform();
+    for(const button of ui.querySelectorAll('[data-to]'))button.onclick=()=>this.go(+button.dataset.to);
+    on(window,'resize',()=>this.resize());
+    on(canvas,'webglcontextlost',()=>this.visit.stopCity());
+    on(window,'blur',()=>this.resetInput());
+    on(document,'visibilitychange',()=>{
+      this.resetInput();
+      if(document.hidden)this.sound.stop();
+      else if(!this.reading && this.soundOn)this.sound.start();
+    });
+    on(this.visit.el,'keydown',e=>{
+      if(this.reading||e.altKey||e.ctrlKey||e.metaKey)return;
+      if(e.code==='KeyM'&&!e.repeat)find('nav').click();
+      if(e.code==='KeyE'&&!e.repeat){
+        if(this.popup==='talk')this.perform();
+        else if(this.near&&!this.popup)this.panel('talk');
+      }
+      if(!this.popup && /^(Key[WASD]|Arrow(Up|Left|Right|Down)|Shift(Left|Right))$/.test(e.code)){
+        e.preventDefault();this.keys.add(e.code);this.target=null;
+      }
+    });
+    on(window,'keyup',e=>this.keys.delete(e.code));
+    on(canvas,'pointerdown',e=>{
+      if(this.popup){this.back();return;}
+      if(this.drag||e.button!==0)return;
+      canvas.setPointerCapture(e.pointerId);
+      this.drag={x:e.clientX,y:e.clientY,id:e.pointerId,moved:0};
+      this.target=null;
+    });
+    on(canvas,'pointermove',e=>{
+      const d=this.drag;
+      if(!d||d.id!==e.pointerId)return;
+      const dx=e.clientX-d.x,dy=e.clientY-d.y;
+      this.avatar.yaw-=dx*.0044;
+      this.avatar.pitch=clamp(this.avatar.pitch-dy*.004,-1.18,1.21);
+      d.moved+=Math.abs(dx)+Math.abs(dy);d.x=e.clientX;d.y=e.clientY;
+    });
+    on(canvas,'pointerup',e=>{
+      if(this.drag?.id!==e.pointerId)return;
+      if(this.drag.moved<6)this.aim(e);
+      this.drag=null;
+    });
+    on(canvas,'lostpointercapture',()=>this.drag=null);
+    const stick=find('stick');
+    const steer=e=>{
+      if(this.joy!==e.pointerId)return;
+      const r=stick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2;
+      const d=Math.max(Math.hypot(x,z),r.width*.31);
+      this.axis={x:x/d,z:z/d};
+      find('stick i').style.transform='translate('+x/d*32+'px,'+z/d*32+'px)';
+    };
+    on(stick,'pointerdown',e=>{
+      this.joy=e.pointerId;stick.setPointerCapture(e.pointerId);this.target=null;steer(e);
+    });
+    on(stick,'pointermove',steer);
+    on(stick,'lostpointercapture',()=>{
+      this.axis={x:0,z:0};this.joy=null;find('stick i').style.transform='';
+    });
+  }
+  aim(e){
+    const rect=this.canvas.getBoundingClientRect();
+    const ray=new T.Raycaster();
+    ray.setFromCamera({x:2*(e.clientX-rect.left)/rect.width-1,y:1-2*(e.clientY-rect.top)/rect.height},this.camera);
+    const origin=ray.ray.origin,dir=ray.ray.direction;
+    const actor=this.crowd.leads[this.active];
+    let picked=null,closest=8;
+    for(const person of this.crowd.actors){
+      const h=person.pose==='sit'||person.pose==='cello'?.89:1.28;
+      const center=V(person.x,this.city.level(person.z)+h,person.z);
+      const distance=center.distanceTo(origin);
+      if(distance<closest && ray.ray.distanceToPoint(center)<.51){
+        closest=distance;picked=person;
+      }
+    }
+    if(picked){
+      if(picked===actor){this.panel('talk');return;}
+      if(picked.route){
+        picked.pause=3.9;
+        picked.yaw=Math.atan2(origin.x-picked.x,origin.z-picked.z);
+        const next=(this.active+1+picked.i%5)%6;
+        this.message('「我正要去'+districtFor(this.city.id,next).name+'，你可以按地圖找路。」');
+      }else{
+        this.message(picked.pose==='sit'?'「聽，'+this.visit.site.roles[0]+'正在等人一起演奏。」':'「樂句結束之前，請跟我一起打拍子。」');
+        this.sound.cue(this.active);
+      }
+      return;
+    }
+    for(let d=.5;d<=24;d+=.13){
+      const x=origin.x+dir.x*d,z=origin.z+dir.z*d;
+      if(origin.y+dir.y*d<this.city.level(z)){
+        this.target={x,z};return;
+      }
+    }
+  }
+  walk(dt){
+    if(this.popup||this.reading)return;
+    const p=this.avatar,k=code=>+this.keys.has(code);
+    p.yaw+=dt*1.96*(k('ArrowRight')-k('ArrowLeft'));
+    const f=k('KeyW')+k('ArrowUp')-k('KeyS')-k('ArrowDown')-this.axis.z;
+    const r=k('KeyD')-k('KeyA')+this.axis.x;
+    let x=f*Math.sin(p.yaw)+r*Math.cos(p.yaw);
+    let z=-f*Math.cos(p.yaw)+r*Math.sin(p.yaw);
+    if(this.target){
+      x=this.target.x-p.x;z=this.target.z-p.z;
+      if(Math.hypot(x,z)<.18){this.target=null;return;}
+    }
+    const len=Math.hypot(x,z);
+    if(!len)return;
+    const speed=k('ShiftLeft')||k('ShiftRight')?7.45:4.15;
+    const steps=Math.ceil(dt*speed/.108)||1;
+    const stride=dt*speed/steps/Math.max(1,len);
+    const startX=p.x,startZ=p.z;
+    for(let s=0;s<steps;s++){
+      if(this.city.passable(p.x+x*stride,p.z))p.x+=x*stride;
+      if(this.city.passable(p.x,p.z+z*stride))p.z+=z*stride;
+    }
+    const distance=Math.hypot(p.x-startX,p.z-startZ);
+    if(distance<.0001)this.target=null;
+    this.distance+=distance;
+    if(this.distance>=this.nextStep){this.sound.foot();this.nextStep=this.distance+.79;}
+    if(this.city.style==='orbit' && Math.abs(p.x)<4.28){
+      for(let i=0;i<7;i++){
+        const z=22-i*3.37;
+        if(!this.gates.has(i) && (startZ-z)*(p.z-z)<=0 && startZ!==p.z){
+          this.gates.add(i);this.phase=Math.min(7,this.gates.size+(this.offset||0));
+          this.sound.phase=this.phase;
+          this.sound.cue(0);
+          this.message('石門　'+this.gates.size+' / 7　 ·　'+(this.phase===7?'錯開一拍，前往回環測量所校準':this.soundOn?'兩道樂句正在錯開':'開啟聲音，聽兩道樂句錯開'));
+        }
+      }
+    }
+    const distances=sites.map(([a,b])=>Math.hypot(p.x-a,p.z-b));
+    const i=distances.indexOf(Math.min(...distances));
+    if(i!==this.active && distances[i]+.6<distances[this.active]){
+      this.visit.move(i-this.active,true);
+      this.active=i;this.hud.heading(i);
+    }
+  }
+  track(){
+    const p=this.avatar,{find}=this.hud,person=this.crowd.leads[this.active];
+    const pos=V(person.x,this.city.level(person.z)+2.2,person.z).project(this.camera);
+    this.near=Math.hypot(person.x-p.x,person.z-p.z)<8.6;
+    const visible=pos.z<1 && pos.z>0 && Math.abs(pos.x)<.88 && Math.abs(pos.y)<.73 && !this.popup;
+    const tag=find('tag');
+    tag.hidden=!visible || !this.near;
+    tag.style.left=(pos.x+1)*50+'%';tag.style.top=(1-pos.y)*50+'%';
+    find('interact').hidden=!this.near || !!this.popup;
+    find('you').setAttribute('transform','translate('+p.x+' '+p.z+') rotate('+(p.yaw*180/Math.PI)+')');
+
+  }
+  frame=now=>{
+    const dt=clamp((now-this.last)/1000,0,.09);
+    if(document.hidden||this.reading||now-this.last<15&&this.time>0){
+      this.raf=requestAnimationFrame(this.frame);return;
+    }
+    this.last=now;this.time+=dt;
+    const p=this.avatar,c=this.city,cam=this.camera,reduced=this.media.matches;
+    this.walk(dt);
+    if(this.time>this.nextWeather&&!reduced)this.setWeather((this.weather+1)%4);
+    this.pulse=Math.max(0,this.pulse-dt*.2);
+    const t=reduced?0:this.time;
+    cam.position.set(p.x,c.level(p.z)+1.64+(reduced?0:Math.sin(this.distance*7.94)*.022),p.z);
+    cam.rotation.set(p.pitch,-p.yaw,0,'YXZ');
+    cam.updateMatrixWorld();
+    const weather=this.sky.update(dt,t,cam,this.weather,reduced);
+    this.glow.power.value=.69+weather.night*.42+.38*this.pulse;
+    this.ground.roughness=.77-.61*weather.rain;
+    this.ground.color.setScalar(1-weather.rain*.35);
+    for(const u of c.pools){
+      u.time.value=t;u.rain.value=weather.rain;u.night.value=weather.night;
+    }
+    this.sound.phase=this.phase;
+    this.sound.mix(p,this.heard,weather.rain);
+    for(const [i,fn] of this.effects)fn(t,this.lastCue%3===i?this.pulse:0,this.lastCue);
+    this.signals(t,this.soundOn?this.sound.clock():t,this.phase,this.pulse,this.lastCue,this.crowd.leads,reduced);
+    this.crowd.update(reduced?0:dt,t,weather,this.pulse?this.lastCue:null,p);
+    this.track();
+    this.renderer.render(this.scene,cam);
+    this.raf=requestAnimationFrame(this.frame);
+  };
+  destroy(){
+    cancelAnimationFrame(this.raf);
+    clearTimeout(this.timer);
+    this.abort.abort();
+    this.hud?.ui.remove();
+    this.sound?.dispose();
+    this.visit.el.classList.remove('roaming','reading');
+    const resources=new Set();
+    this.scene?.traverse(o=>{
+      if(o.isInstancedMesh)o.dispose();
+      if(o.isLight)o.shadow?.dispose();
+      if(o.geometry)resources.add(o.geometry);
+      if(o.material){resources.add(o.material);if(o.material.map)resources.add(o.material.map);}
+    });
+    for(const r of resources)r.dispose();
+    this.sky?.tex.dispose();
+    this.renderer?.dispose();
+    this.renderer?.forceContextLoss();
+    this.canvas?.remove();
+  }
+}
+window.MusicaStreet=Street;

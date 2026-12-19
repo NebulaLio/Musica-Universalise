@@ -3,7 +3,9 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
-    "build": "esbuild src/nexus.js --bundle --minify --format=iife --target=es2020 --outfile=../nexus.bundle.js"
+    "build": "pnpm run nexus && pnpm run city",
+    "city": "esbuild src/city/main.js --bundle --supported:template-literal=false --minify --format=iife --target=es2020 --outfile=../city.bundle.js",
+    "nexus": "esbuild src/nexus.js --bundle --minify --format=iife --target=es2020 --outfile=../nexus.bundle.js"
   },
   "dependencies": {
     "esbuild": "^0.28.2",
