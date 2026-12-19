@@ -1,0 +1,54 @@
+# Musica Universalis · 音樂宇宙
+
+一張可以走進去的音樂星圖。沿著年代、曲風或媒介選一條路，轉動行星，從巴洛克劇院走到電子琴室。想自己寫一段配樂，回到中央的創聲星就能開始。
+
+**[主星圖](https://nebulalio.github.io/Musica-Universalise/)** · [藝術音樂](https://nebulalio.github.io/Musica-Universalise/classic.html) · [流行](https://nebulalio.github.io/Musica-Universalise/universe-2.html) · [媒介](https://nebulalio.github.io/Musica-Universalise/universe-3.html) · [創聲星](https://nebulalio.github.io/Musica-Universalise/studio.html)
+
+![主星圖，左側是藝術音樂，右側是流行宇宙，下方是媒介宇宙，中央是創聲星](readme-assets/nexus.webp)
+
+## 第一站，巴洛克的緋幕劇院
+
+在主星圖按 `1` 前往「藝術音樂」，選第 03 顆行星 **巴洛克**。拖曳星球能轉到背面，也可以用下方的 `01` 到 `06` 逐站切換。
+
+| 01　選擇地點 | 02　走進現場 |
+| --- | --- |
+| ![巴洛克行星上的緋幕劇院、潮汐水城與金管聖殿，右側有實錄播放鍵](readme-assets/baroque.webp) | ![緋幕劇院的歌劇女伶與吊景師，畫面下方有升起緋幕的按鈕](readme-assets/theatre.webp) |
+| 選「緋幕劇院」，按播放鍵聽蒙特威爾第的《L’Orfeo》開場曲。 | 點「走進現場」，找出歌劇女伶和吊景師。試著「升起緋幕」，再去紅幕機關房。 |
+
+每座宇宙有 7 顆行星，每顆有 6 處地點，合計 **21 顆行星、126 處場景**。還可以試試另外兩條路線，分別走進錄音室和電影片場。
+
+| [流行宇宙](https://nebulalio.github.io/Musica-Universalise/universe-2.html) · 電子 → 霓光琴室 | [媒介宇宙](https://nebulalio.github.io/Musica-Universalise/universe-3.html) · 電影 → 金階劇場 |
+| --- | --- |
+| ![霓光琴室內的合成器手和電路技師，背後是成排的電子樂器](readme-assets/synth.webp) | ![金階劇場裡等待追光的領舞者和群舞演員](readme-assets/film.webp) |
+| 找到合成器手，試試「打開濾波器」。 | 等領舞者就位，按「打出追光」。 |
+
+**聆聽時留意曲目標記。**「實錄」會連線播放演出錄音，可查閱[演奏者、來源與授權](audio/CREDITS.md)。「即時生成」由瀏覽器用 Web Audio 合成，示範該曲風的聲響，並非所列作品的原始錄音。
+
+## 在創聲星改編《潮汐之間》
+
+![創聲星的潮汐露臺，混音台顯示十六小節和鋼片琴、柔音鋼琴、弦樂、大提琴、鼓點五條音軌](readme-assets/studio.webp)
+
+1. 進入[創聲星](https://nebulalio.github.io/Musica-Universalise/studio.html)，在「潮汐露臺」按播放。先按鋼片琴旁的 **S** 獨奏，再取消獨奏，聽五個聲部如何疊起來。
+2. 選一個小節並開啟循環。切換到「旋律編輯」，點格子寫入鋼片琴音符，再點一次就能清除。
+3. 想下次接著編，按「儲存」將版本放進這個瀏覽器的「作品集」。要帶到其他編曲軟體，按「下載 MIDI」取得音符資料。
+
+## 操作與本機執行
+
+在主星圖拖曳環繞、滾輪縮放，手機可雙指縮放。按 `1`、`2`、`3` 分別前往藝術音樂、流行與媒介宇宙，`4` 進創聲星，`R` 歸位，`?` 開啟操作說明。
+
+主星圖需要 WebGL 2。倉庫已附上打包好的入口，在根目錄啟動靜態伺服器，再開啟 [localhost:8000](http://localhost:8000/)。
+
+```bash
+python -m http.server 8000 --bind 127.0.0.1
+```
+
+<details>
+<summary><strong>開發入口與素材說明</strong></summary>
+
+- [3d-build/src/nexus.js](3d-build/src/nexus.js) 控制主星圖。修改後在 [3d-build/](3d-build/) 執行 `pnpm install` 和 `pnpm build`，重新產生 `nexus.bundle.js`。
+- [planet-atlas.js](planet-atlas.js) 負責行星與地點選擇，[visit.js](visit.js) 處理現場互動。[studio.js](studio.js) 和 [tides.js](tides.js) 負責創聲星編輯器及播放。
+- [錄音目錄](audio/manifest.json)　·　[第三方元件與錄音說明](THIRD_PARTY_NOTICES.md)
+
+</details>
+
+想播放自己的音樂或影片？打開獨立的 [Musica Universalis Player](https://github.com/NebulaLio/Musica_Universalis_Player)。
