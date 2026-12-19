@@ -67,6 +67,9 @@
 .visit .city-stops button {padding:.51em .3em;font-size:.95em;white-space:nowrap;letter-spacing:.02em}
 .visit .city-stops .here {border-color:#ffd694;color:#ffd694}
 .city-stops .lit::after {content:'◆';font-size:.75em;color:#ffe8af}
+.city-doors {display:flex;gap:.43em;margin-top:.7em;padding-top:.6em;border-top:1px solid #eed5a338}
+.visit .city-doors button {flex:1;padding:.49em .25em;font-size:.91em;color:#ffe0a6}
+.city-ui:has(.city-doors) .city-map svg {height:clamp(100px,25svh,20em)}
 .city-footnote {font-size:.78em;margin-top:1.25em;text-align:center;color:#d3ccde}
 .city-ui .city-resume {position:absolute;top:13%;left:5%}
 @media(pointer:coarse),(max-width:900px){

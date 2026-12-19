@@ -23,6 +23,7 @@ export class Kit{
     this.dynamic=dynamic;
     this.lamp=new T.MeshBasicMaterial();
     this.solid=new T.MeshLambertMaterial({flatShading:true});
+    this.varnish=new T.MeshStandardMaterial({vertexColors:true,roughness:.27,metalness:.12});
     this.bins={};
     this.glows=[];
     this.root=identity;
@@ -73,9 +74,9 @@ export class Kit{
   finish(){
     for(const b of Object.values(this.bins)){
       if(!b.mesh){
-        const m=b.mesh=new T.InstancedMesh(this.geos[b.type],b.bright?this.lamp:this.solid,b.count+(this.dynamic?170:0));
+        const m=b.mesh=new T.InstancedMesh(this.geos[b.type],b.type==='contact'?this.contact:b.bright?this.lamp:this.geos[b.type].attributes.color?this.varnish:this.solid,b.count+(this.dynamic?400:0));
         m.frustumCulled=false;
-        m.castShadow=!this.dynamic&&!b.bright;
+        m.castShadow=(!this.dynamic||this.castActors)&&!b.bright&&b.type!=='contact';
         m.receiveShadow=!b.bright;
         if(this.dynamic)m.instanceMatrix.setUsage(T.DynamicDrawUsage);
         b.items.forEach(([matrix,tint],i)=>{m.setMatrixAt(i,matrix);m.setColorAt(i,tint);});

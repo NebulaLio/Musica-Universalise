@@ -9,7 +9,7 @@ export function signals(scene,c,beat){
   const beacons=[];
   if(c.style==='orbit'){
     for(let i=0;i<7;i++)for(const side of [-1,1]){
-      const ball=new T.Mesh(new T.IcosahedronGeometry(.155,1),
+      const ball=new T.Mesh(new T.IcosahedronGeometry(.097,2),
         new T.MeshBasicMaterial({color:side===-1?0xffd18a:0xb0fffa}));
       const z=22-i*3.37;
       ball.position.set(4.24*side,c.level(z)+1.7,z);
@@ -52,7 +52,7 @@ export function signals(scene,c,beat){
       lights.forEach((obj,j)=>{
         const when=clock/beat-Math.floor(j/2)-(j%2?phase*2/7:0);
         const turn=(when%4+4)%4;
-        obj.scale.setScalar(reduced?1:.51+Math.exp(-turn*2.5)*1.72);
+        obj.scale.setScalar(reduced?1:.75+Math.exp(-turn*2.5)*.97);
       });
     }
     front.visible=pulse>0&&!reduced;

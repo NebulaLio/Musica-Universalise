@@ -58,6 +58,8 @@ export function atmosphere(scene,city,renderer){
   scene.fog=new T.FogExp2(0xffc79e,.014);
   const sun=new T.DirectionalLight(0xffdcc0,2.4);
   sun.position.set(48,43,-35);sun.castShadow=true;
+  const valley=city.style==='orbit';
+  if(valley)sun.position.set(52,25,-42);
   const map=innerWidth<760?1024:2048;
   sun.shadow.mapSize.set(map,map);
   Object.assign(sun.shadow.camera,{left:-48,right:48,top:47,bottom:-47,near:1,far:156});
@@ -82,7 +84,7 @@ export function atmosphere(scene,city,renderer){
   const red=new T.Color(0xffdebe),cool=new T.Color(0xafbbff);
   let rain=0,mist=0,night=0;
   const names=['晚霞','星夜','雲霧',snow?'飄雪':'細雨'];
-  function update(dt,t,cam,weather,reduced){
+  function update(dt,t,cam,weather,reduced,indoors){
     const speed=reduced?1:1-Math.exp(-dt*1.35);
     rain+=((weather===3?1:0)-rain)*speed;
     night+=((weather===1?1:0)-night)*speed;
@@ -95,9 +97,16 @@ export function atmosphere(scene,city,renderer){
     sun.intensity=2.25-1.72*night-1.65*rain-1.18*mist;
     scene.fog.color.copy(pastel).lerp(blue,night).lerp(wet,rain).lerp(fog,mist);
     scene.fog.density=.012+mist*.045+rain*.014;
-    shower.visible=rain>.01&&!snow&&!reduced;
+    if(valley){
+      sun.intensity*=1.65;
+      ambient.intensity=1.19-night*.39;
+      ambient.color.set(0xffdeff).lerp(cool,night);
+      sun.color.set(0xffcd93).lerp(cool,night);
+      scene.fog.density=.009+mist*.033+rain*.011;
+    }
+    shower.visible=!indoors&&rain>.01&&!snow&&!reduced;
     shower.material.opacity=rain*.42;
-    flakes.visible=!reduced&&(snow||rain<.5);
+    flakes.visible=!indoors&&!reduced&&(snow||rain<.5);
     if(!reduced){
       flakes.material.color.set(rain>.35?0xe2f4ff:night>.4?0xffdc8a:city.flower);
       flakes.material.opacity=.9-.37*rain;

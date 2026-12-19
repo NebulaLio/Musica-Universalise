@@ -61,6 +61,64 @@ const base=process.argv[2]||'http://127.0.0.1:8099/';
       await click('.city-weather');
       assert.equal(await page.evaluate(()=>MusicUniverse.atlas.district.city.weather),n%4);
     }
+    // Horizontal mouse motion should turn the camera and the direction of travel together.
+    await page.mouse.move(690,396);
+    await page.mouse.down();
+    await page.mouse.move(795,396,{steps:5});
+    await page.mouse.up();
+    await page.waitForFunction(()=>MusicUniverse.atlas.district.city.camera.matrixWorld.elements[8]<-.32);
+    await page.keyboard.down('w');
+    await page.waitForFunction(()=>MusicUniverse.atlas.district.city.avatar.x>.33);
+    await page.keyboard.up('w');
+    await page.mouse.move(796,396);
+    await page.mouse.down();
+    await page.mouse.move(586,396,{steps:8});
+    await page.mouse.up();
+    await page.waitForFunction(()=>MusicUniverse.atlas.district.city.camera.matrixWorld.elements[8]>.32);
+    await page.evaluate(()=>{
+      const city=MusicUniverse.atlas.district.city;
+      window.chamberLevel=city.sound.ac.createAnalyser();
+      city.sound.roomBus.connect(chamberLevel);
+    });
+    for(let i=0;i<3;i++){
+      await click('.city-nav');await click('[data-door="'+i+'"]');
+      await page.keyboard.down('w');
+      await page.waitForFunction(n=>{
+        const c=MusicUniverse.atlas.district.city;
+        return c.interior&&(n===2?c.avatar.x>12.62:c.avatar.x< -8.5);
+      },i);
+      await page.keyboard.up('w');
+      assert.equal(await page.locator('.city-heading div').textContent(),['紫藤弦樂廳','暮光琴房','燈塔觀景臺'][i]);
+      if(i<2){
+        await page.waitForFunction(()=>{
+          const data=new Float32Array(2048);chamberLevel.getFloatTimeDomainData(data);
+          return data.some(x=>Math.abs(x)>.003);
+        });
+      }
+      await page.keyboard.press('e');await click('.city-act');
+      await page.keyboard.down('s');
+      await page.waitForFunction(n=>{
+        const c=MusicUniverse.atlas.district.city;
+        return !c.interior&&(n===2?c.avatar.x<4.88:c.avatar.x> -4.9);
+      },i);
+      await page.keyboard.up('s');
+    }
+    for(let i=3;i<6;i++){
+      await click('.city-nav');await click('.city-stops [data-to="'+i+'"]');
+      await page.keyboard.down('w');
+      await page.waitForFunction(()=>{
+        const c=MusicUniverse.atlas.district.city;
+        return !!c.city.roomAt(c.avatar.x,c.avatar.z);
+      });
+      await page.keyboard.up('w');await page.keyboard.press('e');await click('.city-act');
+      await page.keyboard.down('s');
+      await page.waitForFunction(()=>{
+        const c=MusicUniverse.atlas.district.city;
+        return !c.city.roomAt(c.avatar.x,c.avatar.z);
+      });
+      await page.keyboard.up('s');
+    }
+    console.log('Mouse steering, both rehearsal rooms, bridge, workshops and returning on foot passed');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.city-view').count(),0);
     assert.equal(await page.locator('.atlas[open]').count(),1);

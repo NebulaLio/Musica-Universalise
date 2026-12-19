@@ -50,6 +50,7 @@ export function hud(visit,c){
           <path class="city-you" fill="#8af8eb" stroke="#17243b" stroke-width=".4" d="M0 -3L2 2L0 1L-2 2Z"/>
         </svg>
         <div class="city-stops">${sites.map((_,i)=>'<button data-to="'+i+'">'+pad(i+1)+'　'+districtFor(c.id,i).name+'</button>').join('')}</div>
+        ${c.doors.length?'<div class="city-doors">'+c.doors.map((r,i)=>'<button data-door="'+i+'">'+r.name+' ↗</button>').join('')+'</div>':''}
         <div class="city-footnote">點選地點前往　 ·　◆ 已加入合奏</div>
       </div>
     </div>
@@ -76,5 +77,11 @@ export function hud(visit,c){
     find('talk').innerHTML='<kbd>E</kbd> 與'+site.roles[0]+'交談';
     ui.querySelectorAll('[data-to]').forEach(el=>el.classList.toggle('here',+el.dataset.to===i));
   }
-  return {ui,find,updateParts,heading};
+  function inside(room,deck){
+    const name=deck?'燈塔觀景臺':room.title;
+    const role=deck?'領航員':room.site===2?'鋼琴家':'大提琴手';
+    find('heading div').textContent=name;
+    find('talk').innerHTML='<kbd>E</kbd> 與'+role+'交談';
+  }
+  return {ui,find,updateParts,heading,inside};
 }

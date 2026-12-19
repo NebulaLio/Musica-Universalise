@@ -1,3 +1,4 @@
+import {valley,lavender} from './valley.js';
 import {basin} from './water.js';
 import * as T from 'three';
 import {Kit,shade,paint,gold,bronze,wood,dark,lit,V} from './kit.js';
@@ -33,10 +34,18 @@ function ground(k,city){
     const x=pos.getX(i),z=pos.getZ(i),dx=Math.min(...roads.map(v=>Math.abs(v-x))),dz=Math.min(...rows.map(v=>Math.abs(v-z)));
     const grade=dx>5 && dz>5?.61:dx>=4||dz>=4?.89:1.05;
     const c=shade(style==='castle'?0xe1e5fc:style==='orbit'?0xfff1fb:0xffead6,grade*(.89+.14*k.random()));
-    cols.push(c.r,c.g,c.b);pos.setY(i,level(z));
+    cols.push(c.r,c.g,c.b);
+    const room=city.roomAt(x,z);
+    const roomEdge=style==='orbit'&&x>=-19&&x<=-6&&(z>=4&&z<=16||z>=-22&&z<=-9);
+    const ceiling=roomEdge?city.rooms[z<0?1:0].y-.048:room?room.y-.026:Infinity;
+    const h=Math.min(level(z),ceiling);
+    pos.setY(i,h);
   }
   g.setAttribute('color',new T.Float32BufferAttribute(cols,3));g.computeVertexNormals();
   const ground=new T.Mesh(g,new T.MeshStandardMaterial({map:paving(),vertexColors:true,roughness:.68}));
+  if(style==='orbit'){
+    ground.material.bumpMap=ground.material.map;ground.material.bumpScale=.045;
+  }
   ground.receiveShadow=true;k.scene.add(ground);
   // Sunken garden blocks between the three streets. The western side is residential.
   for(const x of [-25,0,25])for(let z=-34;z<34;z++){
@@ -79,6 +88,7 @@ function ground(k,city){
       }
     }
     for(const side of [-1,1]){
+      if(style==='orbit' && side<0)continue;
       const x=side*12.5;
       k.box(city.stone,x,y-1.7,z,14.4,3.4,14.4);
       for(const s of [-1,1]){
@@ -123,6 +133,7 @@ export function planter(k,city,x,y,z,len=2.8,side=false){
     k.box(city.stone,0,.24,0,len,.48,.78);
     k.box(gold,0,.39,0,len+.07,.06,.82);
     k.box(city.leaves,0,.46,0,len-.13,.08,.62);
+    if(city.style==='orbit'){lavender(k,len);return;}
     for(let i=0;i<len*10;i++){
       const a=(k.random()-.5)*(len-.25),b=(k.random()-.5)*.55,h=.24+k.random()*.42;
       k.dot(i%3?0x416252:0x838961,a,.59,b,.27,h,.25);
@@ -219,11 +230,12 @@ function facade(k,city,x,y,z,yaw,w,h,spire){
 export function skyline(k,city){
   const {level,style,stone,roof}=city;
   const r=k.random;
-  for(let i=0;i<140;i++){
+  if(style==='orbit')valley(k,city);
+  else for(let i=0;i<140;i++){
     const a=i*2.4,b=90+90*r(),h=26+r()*51;
     k.put('cone',i%2?0x645783:0x584975,b*Math.sin(a),h/2-26,b*Math.cos(a),45+40*r(),h,40+36*r());
   }
-  for(let i=0;i<310;i++){
+  if(style!=='orbit')for(let i=0;i<310;i++){
     const a=i*2.4,b=48+r()*74,h=3+Math.pow(r(),2)*19,w=2+r()*5;
     const x=b*Math.sin(a),z=b*Math.cos(a);
     k.box(shade(stone,.4+r()*.5),x,h/2-7,z,w,h+14,w);
@@ -236,12 +248,13 @@ export function skyline(k,city){
   }
   for(let i=-4;i<=4;i++){
     const x=8.1*i;
-    facade(k,city,x,level(-38),-40.5,0,7.9,6.4+r()*4,i%3===1);
+    if(style!=='orbit')facade(k,city,x,level(-38),-40.5,0,7.9,6.4+r()*4,i%3===1);
     if(i%2)facade(k,city,x,0,40,Math.PI,7.9,6.4,i%3===0);
     facade(k,city,-38,level(x),x,Math.PI/2,7.85,6.4*(i%2?1:2),i%4===0);
   }
   for(const z of [9.5,-15.5]){
     const y=level(z-7);
+    if(style==='orbit')continue;
     for(const s of [-1,1])facade(k,city,-12.5+3.25*s,y,z,0,6.45,6.4+r()*3,s>0);
     for(const s of [-1,1]){
       tree(k,city,-8.2,y,z+s*5,4.5+r()*2);
@@ -259,15 +272,15 @@ export function skyline(k,city){
   for(const x of [-25,0,25])for(const z of rows)for(const s of [-1,1]){
     for(const dir of [-1,1]){
       const a=x+s*4.8,b=z+4.76*dir,y=level(b);
-      if(x===0&&z===22)continue;
+      if(x===0&&z===22||style==='orbit'&&x!==0)continue;
       k.pole(dark,a,y+1.39,b,.05,2.84);
       k.pole(bronze,a,y+.27,b,.133,.54);
       lantern(k,a,y+3,b,.82);
       city.block(a,b,.23,.23);
     }
-    if(x!==0)planter(k,city,x+s*5.3,level(z),z,3.6,true);
+    if(x!==0&&style!=='orbit')planter(k,city,x+s*5.3,level(z),z,3.6,true);
   }
-  for(let j=0;j<12;j++){
+  if(style!=='orbit')for(let j=0;j<12;j++){
     const x=45+Math.sin(j*.31)*5,z=-52+j*9;
     k.at(x,0,z,Math.PI/2,()=>arch(k,city,0,2,0,4.5,2.1,.87,false));
   }

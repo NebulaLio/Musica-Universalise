@@ -1,3 +1,5 @@
+import {halls,belvedere} from './halls.js';
+import {drape,climbers} from './valley.js';
 import {workshop} from './workshops.js';
 import {lotus} from './water.js';
 import {hall} from './square.js';
@@ -66,16 +68,10 @@ function banner(k,c,x,y,z,x2,y2,z2,drop,w){
   }
 }
 
-function tower(k,city,x,y,z,kind){
+function tower(k,city,x,y,z){
   const {stone,roof}=city;
-  const flying=kind==='orbit';
-  const base=flying?3.1:0;
+  const base=0;
   k.at(x,y,z,0,()=>{
-    if(flying){
-      k.put('hem',roof,0,2.3,0,8.2,1.67,8.2,Math.PI);
-      k.hoop(lit,0,1.71,0,2.81,true,true);
-      for(let i=0;i<9;i++)k.pole(lit,2*Math.cos(i*.69),1.43,2*Math.sin(i*.69),.06,1.3,true);
-    }
     k.pole(stone,0,base,0,4.72,.65);
     k.pole(roof,0,base+.39,0,4.9,.21);
     for(let i=0;i<32;i++){
@@ -98,9 +94,8 @@ function tower(k,city,x,y,z,kind){
     k.put('cone',roof,0,base+8.88,0,4.51,2.34,4.51);
     k.pole(gold,0,base+10.24,0,.07,2.28);
     k.ball(lit,0,base+11.37,0,.26,.26,.26,true);
-    if(flying)for(let i=0;i<3;i++)k.put('ring',lit,0,base+5+i*.38,0,4+i*.87,4+i*.87,4+i*.87,Math.PI/2+i*.13,0,-.2,true);
   });
-  if(!flying)city.block(x,z,8.5,8.5);
+  city.block(x,z,8.5,8.5);
   const beam=new T.Mesh(new T.ConeGeometry(2.4,22,24,1,true),
     new T.MeshBasicMaterial({color:0xffd77b,transparent:true,opacity:.125,depthWrite:false,blending:T.AdditiveBlending}));
   beam.rotation.z=Math.PI/2;beam.position.x=11;
@@ -168,7 +163,7 @@ function kiosk(k,c,x,y,z,i){
     if(dir>0)lantern(k,x+3.46*s,y+3.52,z+2.1,1);
     c.block(x+3.45*s,z+dir*1.96,.24,.24);
   }
-  if(i!==4||c.style!=='orbit')for(let j=0;j<14;j++){
+  for(let j=0;j<14;j++){
     const dx=j*.55-3.58,a=Math.atan2(dx,7);
     k.box(j%2?material:shade(material,1.32),x+dx,y+4.86-dx*dx*.05,z,.58,.18,4.8,0,0,-a);
     k.dot(j%2?gold:material,x+dx,y+4.72-dx*dx*.05,z+2.32,.57,.51,.22);
@@ -184,53 +179,8 @@ function kiosk(k,c,x,y,z,i){
   }
   k.box(0xf3ddb6,x-.18,top+.12,z+.22,1.26,.04,.72,0,-.11);
   lantern(k,x-2.28,top+.51,z+.24,.87);
-  if(c.style!=='orbit'){
-    k.at(x,top+.08,z,0,()=>workshop(k,c,i,instrument));
-    return;
-  }
-  if(i===4){
-    k.at(x-.82,top+.075,z,0,()=>instrument(k,c.seed>4?'scope':'drum'));
-    if(c.style==='orbit'){
-      for(let a=0;a<7;a++)k.put('ring',gold,x,y+1.1,z-1,3.7,3.7,3.7,0,a*.46);
-      k.rod(dark,x+1.27,top,z,x+3,y+3.15,z,.03);
-      k.ball(0x847d8b,x+3,y+3.15,z,.75,.32,.34);
-    }
-  }else if(i===3){
-    arch(k,c,x,y,z-1.66,3.3,1.43,.36);
-    k.pole(bronze,x-1.14,top+.54,z,.048,.94);
-    k.hoop(gold,x-1.14,top+1.1,z,.71);
-    k.hoop(lit,x-1.14,top+1.1,z,.49,true,true);
-    for(let j=0;j<24;j++){
-      const a=j*TAU/24;
-      k.box(lit,x-1.14+Math.cos(a)*.61,top+1.1+Math.sin(a)*.61,z,.087,.018,.03,0,0,a,true);
-    }
-    k.box(dark,x+1.56,top+.59,z-.1,1.95,1.1,.24);
-    for(let j=0;j<36;j++)k.box(lit,x+.71+j*.046,top+.62,z+.03,.027,.04+.76*Math.abs(Math.sin(j*.58))*k.random(),.06,0,0,0,true);
-    k.ball(lit,x-1.14,top+1.1,z,.19,.19,.19,true);
-  }else{
-    k.box(dark,x-1.26,top+.7,z,1.72,1.24,.29);
-    for(const s of [-1,1]){
-      k.pole(bronze,x+s*.78,top+.19,z+.25,.37,.08);
-      k.hoop(gold,x-1.26+s*.44,top+.78,z+.18,.34);
-    }
-  }
-  if(i===5){
-    k.box(wood,x,y+2.41,z-1.85,7.08,4.93,.16);
-    for(let j=0;j<8;j++){
-      k.box(j%2?0x4b3441:0x604453,x-3.07+j*.875,y+2.41,z-1.75,.79,4.91,.15);
-      k.pole(gold,x-3.07+j*.875,y+4.12,z-1.58,.021,.34);
-      k.ball(lit,x-3.07+j*.875,y+3.88,z-1.58,.11,.2,.11,true);
-    }
-    c.block(x,z-1.85,7.08,.34);
-    for(const s of [-1,1])for(let j=0;j<6;j++){
-      k.rod(bronze,x-1.26+s*.44,top+.78,z+.19,x-1.26+s*.44+.34*Math.cos(j*1.047),top+.78+.34*Math.sin(j*1.047),z+.19,.026);
-    }
-    for(let j=0;j<48;j++)k.box(lit,x+.22+j*.038,top+.95,z-.32,.02,.071+.44*Math.sin(j*.39)**2,.015,0,0,0,true);
-    k.box(dark,x+1.11,top+.98,z-.38,2.18,1.36,.08);
-  }
-
+  k.at(x,top+.08,z,0,()=>workshop(k,c,i,instrument));
 }
-
 
 function stage(k,c,x,y,z,id){
   const style=c.style;
@@ -263,7 +213,8 @@ function stage(k,c,x,y,z,id){
 export function landmarks(k,c){
   const {level,style,stone}=c,r=k.random;
   const effects=[];
-  for(let i=0;i<3;i++){
+  if(style==='orbit')halls(k,c);
+  else for(let i=0;i<3;i++){
     const [x,z]=sites[i+3];
     kiosk(k,c,x,level(z),z-2.8,i+3);
   }
@@ -273,18 +224,23 @@ export function landmarks(k,c){
       const z=22-i*3.37;
       arch(k,c,0,level(z),z,4.64,4.05,.66,true);
       if(!(i%2)){
-        banner(k,c.silk,-4.56,level(z)+5.32,z+.2,4.56,level(z)+6.8,z+.2,1.41,.93);
-        for(const s of [-1,1])planter(k,c,s*4.66,level(z),z+1.61,2.1,true);
+        for(const s of [-1,1])if(s>0||i!==4)planter(k,c,s*4.66,level(z),z+1.61,2.1,true);
+        drape(k,0,level(z)+6.33,z,9.35,1.52,i);
       }
-      for(let j=0;j<22;j++){
-        const x=-4.62+r()*1.56,y=level(z)+4.6+(x+4.62)*1.29;
-        k.dot(j%3?c.leaves:c.flower,x,y-r()*.8,z+.45+r()*.4,.36,.5+.8*r(),.41);
-        for(let n=0;n<6;n++){
-          k.dot(shade(n%2?c.flower:0x9f57b4,.6+r()),x+r()*.24,y-.61-.17*n,z+.79+r()*.22,.12+r()*.15,.19,.16);
-        }
+      for(const side of [-1,1]){
+        k.pole(bronze,side*4.26,level(z)+1.55,z,.105,.087);
+        k.rod(gold,side*4.28,level(z)+1.53,z,side*4.51,level(z)+1.32,z,.029);
+        k.hoop(gold,side*4.24,level(z)+1.7,z,.209);
       }
+      climbers(k,z,level(z),i);
     }
-    effects.push([1,tower(k,c,13.2,level(-3),-9.2,style)]);
+    k.box(wood,-2.2,level(-28)+.43,-27.54,.51,.117,.45);
+    for(const s of [-1,1])k.pole(bronze,-2.2+s*.193,level(-28)+.21,-27.54,.051,.44);
+    c.block(-2.2,-27.54,.53,.47);
+    k.box(wood,-2.8,.43,18.37,.51,.117,.45);
+    for(const s of [-1,1])k.pole(bronze,-2.8+s*.193,.21,18.37,.051,.44);
+    c.block(-2.8,18.37,.53,.47);
+    effects.push([1,belvedere(k,c)]);
     effects.push([2,screen(k,c,0,level(-28),-33)]);
     for(const side of [-1,1]){
       banner(k,c.silk,side*5.62,level(-28)+6.85,-32.78,side*12,level(-28)+3.87,-31,1.33,2.45);
@@ -296,11 +252,9 @@ export function landmarks(k,c){
       for(const s of [-1,1])k.box(dark,1.99*s,level(-28)+.19,-30.6+i*1.12,.18,.4,.41);
       c.block(0,-30.6+i*1.12,4.6,.57);
     }
-    k.at(-4.54,0,19,.81,()=>instrument(k,'piano'));
-    c.block(-4.54,19,2.2,1.86);
+
     for(const s of [-1,1]){
-      tree(k,c,s*5.67,0,24.7,5.4);
-      tree(k,c,s*6.21,0,17,6.2);
+      planter(k,c,s*5.55,0,25.1,3.4,true);
     }
   }else{
     if(style!=='lake')hall(k,c,stage,instrument);else lotus(k,c);
@@ -333,7 +287,7 @@ export function landmarks(k,c){
         }
         arch(k,c,0,level(-28),-32,3.08,5,.97,true);
       }
-      effects.push([1,tower(k,c,9,level(-3),-5,style)]);
+      effects.push([1,tower(k,c,9,level(-3),-5)]);
     }else{
       stage(k,c,0,level(-28),-32,'scope');
       for(const s of [-1,1])for(let i=0;i<4;i++){
@@ -354,12 +308,19 @@ export function landmarks(k,c){
   for(let i=0;i<9;i++){
     const [x,z]=[roadsX(i),rows[Math.floor(i/3)]];
     const y=level(z);
-    if(i!==1||style!=='orbit')banner(k,c.silk,x-6,y+5.31,z+4.8,x+6,y+4.56,z+4.8,1.63,0);
+    if(style==='orbit'&&i!==1&&i!==7)continue;
+    if(style!=='orbit')banner(k,c.silk,x-6,y+5.31,z+4.8,x+6,y+4.56,z+4.8,1.63,0);
     if(i!==4 && (i!==1||style==='orbit'))for(const s of [-1,1]){
       const px=x+s*3.86,pz=z+2.43;
       k.pole(wood,px,y+.42,pz,.089,.81);
       k.pole(bronze,px,y+.84,pz,.66,.1);
       lantern(k,px,y+1.16,pz,.53);
+      if(style==='orbit')for(const sign of [-1,1]){
+        k.pole(0xfce4cc,px+.2*sign,y+.911,pz+.322*sign,.109,.022);
+        k.pole(0xb58f79,px+.2*sign,y+.97,pz+.322*sign,.068,.119);
+        k.pole(0x593223,px+.2*sign,y+1.032,pz+.322*sign,.061,.006);
+        k.hoop(bronze,px+.276*sign,y+.982,pz+.322*sign,.038);
+      }
       for(let j=-1;j<=1;j+=2){
         k.pole(wood,px,y+.24,pz+.93*j,.35,.47);
         k.pole(c.silk,px,y+.48,pz+.93*j,.39,.095);
@@ -367,7 +328,7 @@ export function landmarks(k,c){
       c.block(px,pz,1.32,2.38);
     }
   }
-  for(const z of [22,-3,-28]){
+  if(style!=='orbit')for(const z of [22,-3,-28]){
     for(const x of [-12,12]){
       const y=level(z);
       for(const s of [-1,1]){

@@ -1,3 +1,5 @@
+import {keyboard} from './chamber.js';
+import {tailoring,resident} from './tailor.js';
 import {Kit,bronze,dark,wood,lit,gold,shade} from './kit.js';
 import {random,sites,TAU,clamp} from './plan.js';
 
@@ -143,6 +145,8 @@ function promenade(c,stops){
 export function crowd(scene,c){
   const k=new Kit(scene,c.seed,true),rand=random(c.seed+58);
   const actors=[];
+  const orbit=c.style==='orbit';
+  if(orbit){tailoring(k);k.castActors=true;}
   function add(x,z,yaw,pose,route=null){
     const a={x,z,pose,i:actors.length,yaw,route,pace:0,step:0,phase:rand()*TAU};
     actors.push(a);
@@ -160,13 +164,25 @@ export function crowd(scene,c){
     add(1.1,18.56,-.46,'bow');
   }
   for(let i=0;i<6;i++){
-    if(i===0&&(side||c.style==='lake'))continue;
+    if(i===0&&(side||c.style==='lake')||c.style==='orbit'&&(i>=3||i===1))continue;
     const [x,z]=sites[i];
     const dir=i%2?-1:1;
     add(x+dir*2.54,z-.81,.3-dir*.74,'bow');
     if(i===1)continue;
     add(x+dir*3.82,z+1.48,0,'sit');
-    add(x+dir*3.82,z+3.36,Math.PI,i===2?'cello':'sit');
+    add(x+dir*3.82,z+3.36,Math.PI,i===2&&!orbit?'cello':'sit');
+    if(orbit){add(x-dir*3.82,z+1.48,0,'sit');add(x-dir*3.82,z+3.36,Math.PI,'sit');}
+  }
+  if(orbit){
+    for(const lead of leads.slice(3)){
+      lead.x=sites[lead.i][0]+(lead.i%2?1:-1)*.86;
+      lead.z=sites[lead.i][1]+.54;
+    }
+    for(const {point,yaw,pose,line} of c.staff)add(...point,yaw,pose).line=line;
+    const cellist=add(-2.8,18.37,1.04,'cello');
+    cellist.line='我的低音跟著第一道石門的節拍。';
+    add(-2.33,16.96,.71,'bow');
+    add(-2.2,-27.54,.54,'cello');
   }
   // Closed routes around the city blocks. People pause to hear a performance.
   const paths=[
@@ -174,7 +190,16 @@ export function crowd(scene,c){
     [[1,23],[24,23],[24,-27.5],[1,-27.5]],
     [[-26,-26],[-26,-2],[26,-2],[26,-26]],
     [[-.5,-1.5],[-25.5,-1.5],[-25.5,23.5],[-.5,23.5]]
-  ].map(points=>promenade(c,points));
+  ];
+  if(c.style==='orbit'){
+    // Stay on the market streets outside the workrooms.
+    paths.splice(0,4,
+      [[-.5,26],[-.5,-23],[-20,-23],[-20,-1],[-.5,-1]],
+      [[1,26],[20.5,26],[20.5,1],[1,1]],
+      [[-19,-23],[24,-23],[24,-20],[20.5,-20],[20.5,-23],[-19,-23.5]],
+      [[-1,25.5],[-24,25.5],[-24,29],[2,29],[2,-22],[-1,-22]]);
+  }
+  for(let i=0;i<paths.length;i++)paths[i]=promenade(c,paths[i]);
   if(c.style==='orbit'){
     for(let i=0;i<6;i++)add((i%3-1)*1.4,-30.6+1.12*Math.floor(i/3),Math.PI,'sit');
   }
@@ -187,12 +212,15 @@ export function crowd(scene,c){
       const a=path[from],b=path[(from+1)%path.length],f=rand();
       x=a[0]+(b[0]-a[0])*f;z=a[1]+(b[1]-a[1])*f;
       if(sites.some(([u,v])=>Math.abs(x-u)<2.5 && z>v-1 && z<v+7))continue;
+      if(orbit&&Math.abs(x)<3.05&&z>17.8&&z<30)continue;
       if(actors.every(p=>Math.hypot(x-p.x,z-p.z)>1.6))break;
     }
     const actor=add(x,z,0,'walk',path);
     actor.goal=(from+1)%path.length;actor.speed=1.05+rand()*.45;actor.pause=0;
   }
-  function update(dt,t,weather,cue,cam){
+  let warmed=false;
+  function update(dt,t,weather,cue,cam,beat){
+    if(orbit)keyboard(k,beat,c.piano);
     for(const a of actors){
       if(a.route){
         const path=a.route,target=path[a.goal],dx=target[0]-a.x,dz=target[1]-a.z,dist=Math.hypot(dx,dz);
@@ -217,9 +245,16 @@ export function crowd(scene,c){
           a.yaw+=Math.atan2(Math.sin(d),Math.cos(d))*(dt?1-Math.exp(-dt*4):1);
         }
       }
-      if((a.x-cam.x)**2+(a.z-cam.z)**2>.49)person(k,c,a,t,weather.rain,cue===a.i);
+      if((a.x-cam.x)**2+(a.z-cam.z)**2>.34){
+        if(orbit){
+          const dx=a.x-cam.x,dz=a.z-cam.z,d=Math.hypot(dx,dz);
+          if(warmed&&(d>37||d>7&&dx*Math.sin(cam.yaw)-dz*Math.cos(cam.yaw)<-1.5))continue;
+          resident(k,c,a,t,beat,cue===a.i);
+        }
+        else person(k,c,a,t,weather.rain,cue===a.i);
+      }
     }
-    k.finish();
+    k.finish();warmed=true;
   }
   return {update,leads,actors};
 }
