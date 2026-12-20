@@ -104,7 +104,7 @@ export function strings(k,pose,beat,skin,rig){
   const sign=cello?-1:1;
   const phase=beat*Math.PI*(cello?.5:1);
   const slide=rig?Math.asin(.942*Math.cos(phase+.036*Math.sin(phase*2)))/1.229:Math.sin(phase);
-  const grip=sign*(rig?(cello?.296:.37)+slide*(cello?.168:.161):.302+slide*.162)/size;
+  const grip=sign*(rig?(cello?.29:.324)+slide*(cello?.152:.105):.302+slide*.162)/size;
   const end=grip-sign*(cello?.683:.727)/size;
   const y=.183+.004*Math.cos(beat*Math.PI),z=.035;
   k.rod(0xffeac5,grip*size,y*size,z*size,end*size,y*size,z*size,.0026);

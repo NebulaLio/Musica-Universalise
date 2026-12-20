@@ -89,6 +89,37 @@ const base=process.argv[2]||'http://127.0.0.1:8099/';
       },i);
       await page.keyboard.up('w');
       assert.equal(await page.locator('.city-heading div').textContent(),['紫藤弦樂廳','暮光琴房','燈塔觀景臺'][i]);
+      if(i===1){
+        // In the piano room, sample both directions of travel including both bow reversals.
+        await page.evaluate(async()=>{
+          const city=MusicUniverse.atlas.district.city;
+          await city.crowd.ready;
+          const player=city.crowd.actors.find(a=>a.pose==='bow'&&a.z<-16&&a.x<0);
+          const {body,b}=player.rig;
+          const v=()=>b.Head.position.clone().setScalar(0);
+          const pos=bone=>body.worldToLocal(bone.getWorldPosition(v()));
+          const path=[];
+          for(let sample=0;sample<=16;sample++){
+            const beat=sample/8;
+            city.crowd.update(0,beat,{rain:0},null,city.avatar,beat);
+            body.updateWorldMatrix(true,true);
+            for(const hand of ['L_','R_']){
+              const wrist=b[hand+'Hand'];
+              const axis=wrist.position.clone().normalize();
+              const bend=axis.angleTo(axis.clone().applyQuaternion(wrist.quaternion));
+              if(!(bend<1.08))throw Error('Wrist folded at beat '+beat);
+              for(let j=1;j<=4;j++){
+                const finger=hand+'Finger'+j;
+                const a=pos(b[finger]),m=pos(b[finger+'1']),tip=pos(b[finger+'2']);
+                if(!(m.clone().sub(a).angleTo(tip.sub(m))<1.4))throw Error('Reversed finger '+finger);
+              }
+            }
+            path.push(pos(b.R_Finger22));
+          }
+          if(path[0].distanceTo(path[8])<.13||path.some((p,j)=>j&&p.distanceTo(path[j-1])>.081))
+            throw Error('Stalled bow or discontinuity in the stroke');
+        });
+      }
       if(i<2){
         await page.waitForFunction(()=>{
           const data=new Float32Array(2048);chamberLevel.getFloatTimeDomainData(data);
@@ -127,6 +158,7 @@ const base=process.argv[2]||'http://127.0.0.1:8099/';
     console.log('Walking, phase, audio, weather, journal, return passed');
 
     await page.emulateMedia({reducedMotion:'reduce'});
+    const patterns=new Set();
     for(const file of ['universe-2','universe-3','classic']){
       await page.goto(new URL(file+'.html',base).href);
       for(let i=0;i<7;i++){
@@ -141,6 +173,10 @@ const base=process.argv[2]||'http://127.0.0.1:8099/';
           if(new Set(rigs.map(r=>r.mesh.skeleton)).size!==actors.length)throw Error('Shared skeleton');
           if(!rigs.some(r=>r.body.visible))throw Error('Empty street');
           const instrument=actors.find(p=>p.band||p.pose==='bow');
+          if(!rigs.every(r=>r.suit?.isSkinnedMesh&&r.suit.skeleton===r.mesh.skeleton))throw Error('Unbound clothing');
+          const costume=rigs[0].suit.name;
+          if(!costume.startsWith('costume-'))throw Error('Missing costume');
+          const city=street.city;
           const pose=beat=>{
             street.crowd.update(0,beat,{rain:0},null,{x:instrument.x,z:instrument.z+1.5,yaw:0},beat);
             const bones=instrument.rig.b;
@@ -148,7 +184,8 @@ const base=process.argv[2]||'http://127.0.0.1:8099/';
           };
           const initial=pose(.035),frames=[.653,1.42,2.87].map(pose);
           if(!initial.every((p,i)=>frames.some(r=>p.angleTo(r[i])>.00001)))throw Error('Stiff joint '+street.city.id);
-          if(street.city.band && actors.filter(p=>p.band).length!==6)throw Error('No band');
+          if(city.id!=='contemporary'&&(city.rooms.length!==6||actors.filter(p=>p.band).length<12))throw Error('Missing interior actors');
+          if(city.id==='medieval'&&actors.some(p=>p.pose==='bow'||p.pose==='piano'))throw Error('Wrong era');
 
           const map=street.city;
           const seen=new Set(),q=[[0,28]],key=(x,z)=>(x+34)*256+z;
@@ -174,11 +211,23 @@ const base=process.argv[2]||'http://127.0.0.1:8099/';
             if(a.active!==s||street.active!==s||street.visit.site.name!==districtFor(map.id,s).name)throw Error('Wrong station');
             const actor=street.crowd.leads[s];
             if(Math.hypot(x-actor.x,z-actor.z)>8.6)throw Error('No resident at '+map.id+s);
+            if(map.id!=='contemporary'){
+              const room=map.rooms[s];
+              if(!ok(room.x,room.z)||!map.roomAt(actor.x,actor.z))throw Error('Blocked room '+map.id+s);
+              const p=street.avatar;
+              for(const direction of ['KeyW','KeyS']){
+                street.keys.add(direction);
+                for(let t=0;t<34;t++)street.walk(.06);
+                street.keys.delete(direction);
+                if(direction==='KeyW'&&map.roomAt(p.x,p.z)!==room)throw Error('Cannot enter '+map.id+s);
+                if(direction==='KeyS'&&map.roomAt(p.x,p.z))throw Error('Cannot leave '+map.id+s);
+              }
+            }
             street.panel('talk');street.perform();
           }
-          return [map.id,street.heard.size,seen.size,actors.length,instrument.pose];
+          return [map.id,street.heard.size,seen.size,actors.length,instrument.pose,costume];
         });
-        assert.equal(result[1],6);console.log(...result);
+        assert.equal(result[1],6);patterns.add(result[5]);console.log(...result);
         // Exit before the pending Web Audio resume has settled.
         await page.evaluate(()=>{
           for(const sel of ['.city-journal','.city-resume','.city-back'])document.querySelector(sel).click();
@@ -188,6 +237,7 @@ const base=process.argv[2]||'http://127.0.0.1:8099/';
         await click('.atlas-back');
       }
     }
+    assert.equal(patterns.size,21);
     await page.setViewportSize({width:3840,height:2160});
     await enter(6);
     for(const sel of ['.city-back','.city-heading','.city-tools','.city-talk','.city-parts']){

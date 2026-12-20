@@ -1,3 +1,4 @@
+import {costume,patterns} from './costume.js';
 import {playBand} from './band.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -66,12 +67,14 @@ function arm(b,s,wrist,frame,pole){
   if(frame){
     // Share the axial roll between forearm and wrist instead of pinching the cuff.
     const forearm=b[p+'Forearm'],hand=b[p+'Hand'];
-    const rel=orient(forearm).invert().multiply(frame);
     const axis=hand.position.clone().normalize();
-    const vector=axis.multiplyScalar(axis.dot(V(rel.x,rel.y,rel.z)));
+    const rel=orient(forearm).invert().multiply(frame);
+    const vector=axis.clone().multiplyScalar(axis.dot(V(rel.x,rel.y,rel.z)));
     const twist=new T.Quaternion(vector.x,vector.y,vector.z,rel.w).normalize();
-    forearm.quaternion.multiply(Q().slerp(twist,.44));
-    turn(hand,frame);
+    forearm.quaternion.multiply(Q().slerp(twist,.76));
+    const desired=orient(forearm).invert().multiply(frame);
+    const bend=axis.angleTo(axis.clone().applyQuaternion(desired));
+    hand.quaternion.identity().slerp(desired,Math.min(1,1.04/Math.max(.001,bend)));
   }
   else b[p+'Hand'].quaternion.identity();
 }
@@ -81,19 +84,27 @@ function finger(b,side,n,tip,arch){
   const root=side+'Finger'+n;
   const a=b[root],mid=b[root+'1'],end=b[root+'2'];
   const v=tip.clone().sub(point(a));
-  const bend=arch.clone().addScaledVector(v,-arch.dot(v)/Math.max(.0001,v.lengthSq())).normalize();
-  const d=Math.max(.008,v.length());
-  v.normalize();
-  const length=mid.position.length()+end.position.length()+.019;
-  const h=Math.sqrt(Math.max(0,length*length-d*d))*.62;
-  function bendTo(joint,rest,dir){
-    const target=dir.applyQuaternion(orient(joint.parent).invert()).normalize();
-    joint.quaternion.setFromUnitVectors(rest.clone().normalize(),target);
-  }
-  bendTo(a,mid.position,v.clone().multiplyScalar(d).addScaledVector(bend,h*1.65));
-  const dest=tip.clone().sub(point(mid));
-  bendTo(mid,end.position,dest.addScaledVector(bend,h*.35));
-  bendTo(end,end.position,tip.clone().sub(point(end)));
+  const d=Math.max(.005,v.length()),thumb=n===0;
+  const length=mid.position.length()+end.position.length()+.018;
+  const curve=Math.sqrt(Math.max(0,length*length-d*d))*.49;
+  const lift=arch.clone().addScaledVector(v,-arch.dot(v)/(d*d)).normalize();
+  // Solve the proximal joint once. The hinge at each following knuckle
+  // bends toward the palm and cannot turn a missed target into a U-turn.
+  const palm=orient(a.parent);
+  const forward=mid.position.clone().normalize();
+  const dir=v.clone().addScaledVector(lift,curve).normalize().applyQuaternion(palm.clone().invert());
+  const base=Q().setFromUnitVectors(forward,dir);
+  a.quaternion.identity().slerp(base,Math.min(1,(thumb?.91:1.06)/Math.max(.001,Q().angleTo(base))));
+  const lead=forward.applyQuaternion(orient(a));
+  const goal=tip.clone().sub(point(mid)).normalize();
+  const normal=lead.clone().cross(lift).normalize().negate();
+  const curl=T.MathUtils.clamp(Math.atan2(lead.clone().cross(goal).dot(normal),lead.dot(goal)),.07,1.67);
+  const local=normal.applyQuaternion(orient(a).invert());
+  // The rest pose already curves the phalanges. Limit the final joint angle
+  // in the plane of motion, taking the bend in the source mesh into account.
+  const rest=mid.position.angleTo(end.position);
+  mid.quaternion.setFromAxisAngle(local,Math.min(curl*.77,Math.max(0,1.365-rest)));
+  end.quaternion.setFromAxisAngle(local,curl*.41+.085);
 }
 const pulseOf=beat=>Math.sin(beat*Math.PI);
 function bowed(k,a,b,t,beat){
@@ -108,26 +119,26 @@ function bowed(k,a,b,t,beat){
   const shift=T.MathUtils.lerp(last,position,T.MathUtils.smoothstep(phraseBeat%1,0,.12));
   const {at,X,Y,Z,size,bow,sign}=strings(k,a.pose,beat,null,{origin});
   const stop=(cello?.394:.443)-shift*.005+.00148*Math.sin(beat*22.5+.45);
-  const up=cello?V(-.26,.27,.78):V(.5,.78,-.23);
-  const grip=cello?at(.026,stop,.023):at(.009,stop,-.022);
+  const up=cello?V(-.26,.27,.78):Z.clone().multiplyScalar(.92).addScaledVector(X,.28).addScaledVector(Y,.12);
+  const grip=cello?at(.026,stop,.023):at(.044,stop,-.001);
   const left=handFrame(b,'L_',up,Y);
-  const wrist=grip.clone().addScaledVector(up.clone().normalize(),-.083);
-  arm(b,1,wrist,left,V(.43,-1,.34));
+  const wrist=grip.clone().addScaledVector(up.clone().normalize(),-.092);
+  arm(b,1,wrist,left,cello?V(.43,-1,.34):V(-.23,-1,.29));
   const release=T.MathUtils.smoothstep(phraseBeat%1,.83,1);
   for(let i=1;i<=4;i++){
     const lift=i===digit?.012*release:.013+.005*Math.cos(beat*Math.PI*2+i);
-    const contact=at(.003,stop+(2.5-i)*.015/size,.03+lift/size);
-    finger(b,'L_',i,contact,Z.clone().addScaledVector(X,.45));
+    const contact=at(cello?.003:-.002,stop+(2.5-i)*.017/size,.029+lift/size);
+    finger(b,'L_',i,contact,Z.clone().addScaledVector(X,.83));
   }
   finger(b,'L_',0,at(-.013,stop+.016,-.002),Z);
   const stick=X.clone().multiplyScalar(-sign);
-  const forward=cello?V(.26+.18*pulseOf(beat),-.45,.81):V(.3,.095+.11*pulseOf(beat),.87);
+  const forward=cello?V(.26+.18*pulseOf(beat),-.45,.81):V(.32,-.21+.085*pulseOf(beat),.87);
   forward.addScaledVector(stick,.23).normalize();
   const right=handFrame(b,'R_',forward,stick);
-  arm(b,-1,bow.clone().addScaledVector(forward,-.097).addScaledVector(Z,.021),right,V(-.63,-1,-.21));
+  arm(b,-1,bow.clone().addScaledVector(forward,-.107).addScaledVector(Z,.032),right,V(-1,-.59,-.22));
   for(let i=1;i<=4;i++){
     const target=bow.clone().addScaledVector(stick,(2.6-i)*.017).addScaledVector(Z,-.008);
-    finger(b,'R_',i,target,Z);
+    finger(b,'R_',i,target,Z.clone().addScaledVector(Y,.59));
   }
   finger(b,'R_',0,bow.clone().addScaledVector(Z,-.013),Y);
 }
@@ -152,7 +163,7 @@ function piano(b,beat){
 }
 function posture(state,k,a,t,beat,active){
   const {b,base,hip}=state;
-  const seated=['cello','sit','piano'].includes(a.pose);
+  const seated=!a.band&&['cello','sit','piano'].includes(a.pose);
   const musician=a.band||['cello','bow','piano'].includes(a.pose);
   const work=a.pose==='work',lead=a.pose==='lead';
   const pulse=Math.sin(beat*Math.PI+(a.pose==='cello'?.22:0));
@@ -165,8 +176,15 @@ function posture(state,k,a,t,beat,active){
   b.Spine2.rotation.set(musician?.037+.026*pulse:.019,lead?.06*sway:.016*breath,-.019*sway);
   b.Head.rotation.set((musician||work?.216:.021)+.025*breath,a.pose==='bow'?.54+.046*breath:musician?.064*pulse:.17*sway,
     (a.pose==='bow'?-.128:0)+.027*sway);
+  if(a.pose==='scribe'||a.pose==='paint'){
+    b.Spine1.rotation.x+=.112;
+    b.Head.rotation.x+=.341+.032*Math.sin(beat*1.4);
+    b.Head.rotation.y=-.247+.144*Math.sin(beat*Math.PI*.38);
+  }else if(a.pose==='chant'){
+    b.Head.rotation.x+=.084+.095*Math.cos(beat*1.18+a.phase);
+  }
   const speak=Math.max(0,Math.min(1,((a.speechUntil||0)-t)*4));
-  const syllable=speak*(.52+.28*Math.sin(t*23)+.2*Math.sin(t*32));
+  const syllable=Math.max(speak,['chant','sing','voice'].includes(a.pose)?.82:0)*(.52+.28*Math.sin(t*23)+.2*Math.sin(t*32));
   b.MJaw.rotation.x=syllable*.106;
   b.MBottomLip.position.y=state.lip-.004*syllable;
   b.Head.rotation.x+=speak*.044*Math.sin(t*6);
@@ -181,11 +199,11 @@ function posture(state,k,a,t,beat,active){
     b[(s>0?'L':'R')+'EyeBlinkTop'].position.y=state.eye[s]-.008*Math.max(0,1-Math.abs(blink-.087)/.086);
   }
   if(a.pose==='bow'||a.pose==='cello')bowed(k,a,b,t,beat);
-  else if(a.pose==='piano')piano(b,beat);
-  else if(a.band)playBand(k,a.pose,beat,point(b.Head),(s,wrist,dir,index,pad)=>{
+  else if(a.pose==='piano'&&!a.band)piano(b,beat);
+  else if(a.band)playBand(k,a.pose,beat,point(b.Head),state.cityId,(s,wrist,dir,index,pad)=>{
     const p=s>0?'L_':'R_';
-    arm(b,s,wrist,handFrame(b,p,dir,index),a.pose==='guitar'&&s<0?V(-1,.16,.58):V(.53*s,-1,-.34));
-    for(let i=0;i<=4;i++)finger(b,p,i,pad(i),a.pose==='guitar'?V(0,0,1):V(0,1,0));
+    arm(b,s,wrist,handFrame(b,p,dir,index),['guitar','lute','electric','bass'].includes(a.pose)&&s<0?V(-1,.16,.58):V(.53*s,-1,-.34));
+    for(let i=0;i<=4;i++)finger(b,p,i,pad(i),['guitar','lute','electric','bass'].includes(a.pose)?V(0,0,1):V(0,1,0));
   });
   else for(const s of [-1,1]){
     const p=s>0?'L_':'R_';
@@ -218,8 +236,7 @@ function wardrobe(mesh,c,a){
     }
     geometry.setAttribute('fabric',new T.BufferAttribute(mask,1));
   }
-  const coats=[0xa984a9,0x6374a2,0xf1b787,0xbc759f,0x777085,0x725074,0xda947c,c.flower];
-  const dye=new T.Color(coats[(a.i*3+Math.floor(a.i/8)+c.seed)%coats.length]);
+  const dye=new T.Color(patterns[c.id][1+(a.i%3===1?1:0)]).multiplyScalar(a.i%5===2?2.11:1.18);
   material.onBeforeCompile=shader=>{
     shader.uniforms.dye={value:dye};
     shader.vertexShader='attribute float fabric; varying float cloth;\n'+shader.vertexShader.replace('#include <begin_vertex>',
@@ -229,12 +246,13 @@ function wardrobe(mesh,c,a){
       coat*=smoothstep(.48,.92,cloth);
       coat*=1.-smoothstep(.045,.12,diffuseColor.r-diffuseColor.b);
       float luma=dot(diffuseColor.rgb,vec3(.21,.72,.07));
-      vec3 weave=mix(diffuseColor.rgb,dye*(.45*sqrt(luma)+1.42*luma),.79);
+      vec3 weave=mix(diffuseColor.rgb,dye*(.91*sqrt(luma)+1.32*luma),.89);
       diffuseColor.rgb=mix(diffuseColor.rgb,weave,coat);
     `);
   };
 }
 export function cast(scene,c,actors){
+  const cache=new Map();
   let disposed=false,pending=true;
   const ready=preloadCast().then(all=>{
     if(disposed)return;
@@ -244,7 +262,12 @@ export function cast(scene,c,actors){
       let slot=(a.i*5+c.seed)%8;
       if(a.pose==='bow')slot=[0,2,6,4][violin++%4];
       if(a.pose==='piano')slot=3;
-      if(a.band&&a.pose!=='bow')slot=[7,2,1,6,0,5][a.site];
+      if(a.band&&a.pose!=='bow'){
+        slot=(a.i*3+1+c.seed)%8;
+        if(['sing','dance','gardener'].includes(a.pose))slot=[4,0,2,6][a.i%4];
+        if(slot===5&&['medieval','blues','jazz','hiphop'].includes(c.id))slot=3;
+      }
+      if(c.id==='medieval'&&a.i<6)slot=[7,3,1,4,7,2][a.i];
       if(a.pose==='cello')slot=[3,1,7][cello++%3];
       if(a.pose==='lead')slot=[4,1,6,3,2,7][a.i];
       if(a.pose==='sit'&&slot===0)slot=2;
@@ -262,7 +285,8 @@ export function cast(scene,c,actors){
         }
       });
       const hip=b.Root||b.Pelvis;
-      const rig=a.rig={b,body,mesh,hip,lip:b.MBottomLip.position.y,base:hip.position.clone(),eye:{1:b.LEyeBlinkTop.position.y,'-1':b.REyeBlinkTop.position.y}};
+      const rig=a.rig={cityId:c.id,b,body,mesh,hip,lip:b.MBottomLip.position.y,base:hip.position.clone(),eye:{1:b.LEyeBlinkTop.position.y,'-1':b.REyeBlinkTop.position.y}};
+      rig.suit=costume(mesh,c,a,slot,cache);
       if(a.route){
         posture(rig,null,a,0,0,false);
         rig.weight=0;
@@ -279,7 +303,7 @@ export function cast(scene,c,actors){
     const {mesh,body}=state;
     body.visible=visible;
     if(!visible)return true;
-    mesh.castShadow=d<22;
+    mesh.castShadow=state.suit.castShadow=d<22;
     const y=c.height(a.x,a.z);
     body.position.set(a.x,y,a.z);body.rotation.y=a.yaw;
     k.at(a.x,y,a.z,a.yaw,()=>{

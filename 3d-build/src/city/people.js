@@ -1,4 +1,3 @@
-import {poses} from './band.js';
 import {cast} from './players.js';
 import {keyboard} from './chamber.js';
 import {tailoring,resident} from './tailor.js';
@@ -155,48 +154,37 @@ export function crowd(scene,c){
     return a;
   }
   const leads=sites.map(([x,z],i)=>add(x+(i%2?1.47:-1.55),z+.31,i%2?-.36:.36,'lead'));
-  const side=['bells','castle','canal','garden','palace'].includes(c.style);
-  if(side){
-    Object.assign(leads[0],{x:-.38,z:20.6,yaw:1.15});
-    add(-1.89,23.92,1.92,'bow');
-    add(-2.81,22.64,1.68,'bow');
-  }
-  if(c.style==='lake'){
-    Object.assign(leads[0],{x:-1.1,z:21.21});
-    add(1.1,18.56,-.46,'bow');
-  }
-  for(let i=0;i<6;i++){
-    if(i===0&&(side||c.style==='lake')||c.style==='orbit'&&(i>=3||i===1))continue;
-    const [x,z]=sites[i];
-    const dir=i%2?-1:1;
-    if(c.band){
-      const pose=poses[c.band[i]];
-      const roles=districtFor(c.id,i).roles;
-      const principal=pose==='decks' ? /DJ|製作人|混音師/.test(roles[0]) :
-        pose==='trumpet' ? /小號手/.test(roles[0]) :
-        pose==='guitar' && /吉他手|獨奏樂手/.test(roles[0]);
-      const artist=principal?leads[i]:add(x+dir*1.44,z-.64,-dir*.29,pose);
-      if(principal){
-        artist.pose=pose;
-        artist.z=z-.64;
-        add(x+dir*1.74,z-.42,-dir*.58,'listener');
+  if(!orbit){
+    for(const r of c.rooms){
+      const {x,z,site,job,partner}=r;
+      const place=(actor,pose,u,v,yaw)=>{
+        Object.assign(actor,{x:x+u,z:z+v,yaw,pose,band:true,site});
+        if(['piano','organ','synth','decks','drum','console','play','scribe','sort','candle','serve','artisan','paint','gardener','camera'].includes(pose))
+          c.block(actor.x,actor.z+.49,1.34,.62);
+      };
+      place(leads[site],job,-.96,.74,0);
+      const mate=add(x,z,0,partner);
+      place(mate,partner,1.32,-.25,partner==='rope'?0:-.21);
+      if(c.id==='medieval'&&site===0)place(add(x,z,0,'chant'),'chant',2.26,.21,-.51);
+      mate.line=districtFor(c.id,site).work[1]+'，也聽聽這一邊的聲音吧。';
+      if(['choir','rose','orchestra','brass','mirror','steps'].includes(r.fixture)){
+        for(let n=0;n<3;n++){
+          const performer=add(x,z,0,partner);
+          const type=r.fixture==='brass'?['trumpet','drum','sax'][n]:r.fixture==='orchestra'?'bow':
+            (r.fixture==='mirror'||r.fixture==='steps')?'dance':'chant';
+          place(performer,type,(n-1)*1.53,-1.56,(1-n)*.15);
+        }
       }
-      Object.assign(artist,{site:i,band:true,line:{
-        guitar:'你聽，指尖換到下一格，弦的餘音還留在上一拍。',
-        trumpet:'我用三個活塞改變氣流走過的距離。等我換氣，把下一句接上。',
-        decks:'左邊的唱片倒轉，右邊的節拍還在向前。聽到它們碰在一起了嗎？',
-        bow:'等弓慢下來，跟我一起換一口氣。'
-      }[pose]});
-      if(pose==='decks')c.block(artist.x+.12*Math.sign(artist.yaw),z-.24,1.19,.62);
-      continue;
     }
-    add(x+dir*2.54,z-.81,.3-dir*.74,'bow');
-    if(i===1)continue;
-    add(x+dir*3.82,z+1.48,0,'sit');
-    add(x+dir*3.82,z+3.36,Math.PI,i===2&&!orbit?'cello':'sit');
-    if(orbit){add(x-dir*3.82,z+1.48,0,'sit');add(x-dir*3.82,z+3.36,Math.PI,'sit');}
-  }
-  if(orbit){
+  }else{
+    for(const i of [0,2]){
+      const [x,z]=sites[i];
+      add(x+2.54,z-.81,-.44,'bow');
+      for(const dir of [-1,1]){
+        add(x+dir*3.82,z+1.48,0,'sit');
+        add(x+dir*3.82,z+3.36,Math.PI,'sit');
+      }
+    }
     for(const lead of leads.slice(3)){
       lead.x=sites[lead.i][0]+(lead.i%2?1:-1)*.86;
       lead.z=sites[lead.i][1]+.54;
@@ -222,9 +210,11 @@ export function crowd(scene,c){
       [[-19,-23],[24,-23],[24,-20],[20.5,-20],[20.5,-23],[-19,-23.5]],
       [[-1,25.5],[-24,25.5],[-24,29],[2,29],[2,-22],[-1,-22]]);
   }
-  if(c.band)for(const path of paths)for(const point of path){
-    if(point[1]===-27.5)point[1]=-26.5;
-  }
+  if(!orbit)paths.splice(0,4,
+    [[-5,26.5],[-5,-23.5],[-20,-23.5],[-20,26.5]],
+    [[5,26],[20,26],[20,-24],[5,-24]],
+    [[-30,1.5],[30,1.5],[30,-23],[ -30,-23]],
+    [[-30,25.5],[5,25.5],[5,.5],[-30,.5]]);
   for(let i=0;i<paths.length;i++)paths[i]=promenade(c,paths[i]);
   if(c.style==='orbit'){
     for(let i=0;i<6;i++)add((i%3-1)*1.4,-30.6+1.12*Math.floor(i/3),Math.PI,'sit');

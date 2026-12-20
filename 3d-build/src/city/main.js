@@ -41,11 +41,9 @@ class Street {
     camera.rotation.order='YXZ';
     const k=new Kit(scene,c.seed);
     this.sky=atmosphere(scene,c,renderer);
-    if(c.style==='orbit'){
-      stoneFinish(k);
-      this.sconce=new T.PointLight(0xffae66,0,8,1.6);
-      scene.add(this.sconce);
-    }
+    stoneFinish(k);
+    this.sconce=new T.PointLight(0xffae66,0,8,1.6);
+    scene.add(this.sconce);
     this.ground=skyline(k,c);
     this.effects=landmarks(k,c);
     k.finish();
@@ -54,7 +52,7 @@ class Street {
     this.sound=new CitySound(c);
     this.sound.phase=0;
     this.signals=signals(scene,c,this.sound.beat);
-    this.weather=c.style==='castle'?3:c.style==='bells'?1:0;
+    this.weather=c.style==='castle'?3:['medieval','jazz','electronic','tv','game','film','internet'].includes(c.id)?1:0;
     this.time=0;this.pulse=0;this.phase=0;this.gates=new Set();
     this.avatar={x:0,z:0,yaw:0,pitch:0};
     this.keys=new Set();
@@ -88,19 +86,19 @@ class Street {
   }
   land(i){
     const [x,z]=sites[i],p=this.avatar;
-    p.x=x;p.z=z+5.92;
-    p.yaw=i===1&&['orbit','castle','canal'].includes(this.city.style)?.63:0;
-    p.pitch=i===1?.22:.124;
-    if(i===1&&this.city.style==='orbit'){
-      p.x=-1.5;p.yaw=.72;p.pitch=.226;
+    p.x=x;
+    p.yaw=0;
+    p.pitch=.183;
+    p.z=z+7.1;
+    if(this.city.style!=='orbit'){
+      // Approach along the street while retaining a straight line through the door.
+      const angle=(i%2?1:-1)*(.158+.017*this.city.seed);
+      p.yaw=angle;p.x-=Math.tan(angle)*8.47;p.pitch=i===0?.224:.146;
     }
-    if(i===0 && ['canal','castle','palace','garden','bells'].includes(this.city.style)){
-      p.x=5.8;p.z=22.3;p.yaw=-1.56;p.pitch=.16;
+    if(this.city.style==='orbit'){
+      p.pitch=.124;p.z=z+5.92;
+      if(i===1){p.x=-1.5;p.yaw=.72;p.pitch=.226;}
     }
-    if(i===0 && this.city.style==='lake'){
-      p.x=.21;p.z=27.4;p.yaw=0;p.pitch=-.036;
-    }
-    if(this.city.band)p.pitch=.021;
     clearTimeout(this.timer);
     this.hud.find('status').textContent='';
     this.interior=null;
@@ -440,9 +438,9 @@ class Street {
     const room=c.roomAt(p.x,p.z);
     if(this.sconce){
       const deck=c.gallery(p.x,p.z);
-      if(room)this.sconce.position.set(room.x+.46,room.y+2.63,room.z+.44);
+      if(room)this.sconce.position.set(room.x+.46,room.y+(room.form?3.05:2.63),room.z+(room.form?1.48:.44));
       else this.sconce.position.set(13.8,6.1,-10);
-      this.sconce.intensity=room?19:deck?9:0;
+      this.sconce.intensity=room?(room.form?27:19):deck?9:0;
     }
     if(this.time>=(this.nextShadow||0)&&!reduced){
       this.renderer.shadowMap.needsUpdate=true;
@@ -460,7 +458,7 @@ class Street {
     }
     this.sound.phase=this.phase;
     this.sound.mix(p,this.heard,weather.rain);
-    for(const [i,fn] of this.effects)fn(t,(c.band?this.lastCue:this.lastCue%3)===i?this.pulse:0,this.lastCue);
+    for(const [i,fn] of this.effects)fn(t,(c.style!=='orbit'?this.lastCue:this.lastCue%3)===i?this.pulse:0,this.lastCue);
     this.signals(t,this.soundOn?this.sound.clock():t,this.phase,this.pulse,this.lastCue,this.crowd.leads,reduced);
     this.crowd.update(reduced?0:dt,t,weather,this.pulse?this.lastCue:null,p,reduced?0:(this.soundOn?this.sound.clock():t)/(this.sound.beat*2));
     this.track();

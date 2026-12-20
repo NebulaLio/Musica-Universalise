@@ -1,3 +1,4 @@
+import {buildings} from './districts.js';
 // Streets, terraces and music stations use the same coordinate system in metres.
 export const sites=[[0,22],[0,-3],[0,-28],[-25,22],[25,-3],[-25,-28]];
 export const roads=[-25,0,25], rows=[22,-3,-28];
@@ -12,34 +13,33 @@ export const profiles={
   contemporary: ['暮光環城',0xf3d5c6,0x5a516d,0x945490,0x583979,0xcc83ff,0x65569a,'orbit',1.1,1,6]
 };
 // The street concert programme pairs a skyline, a tempo and six live parts.
-// G = guitar, T = trumpet, D = decks, V = violin.
 const festivals={
-  blues:     ['三角洲渡口',0xc8946b,0x383552,0x327ca3,0x9abfeb,0x45527a,1,0,74,'GGGTGG'],
-  jazz:      ['月臺銅管街',0xdca181,0x322842,0x965060,0xffc477,0x483671,2,1,112,'TGTTVG'],
-  rock:      ['峽谷車庫城',0xb38674,0x392133,0xbe313a,0xff7f63,0x784966,0,2,124,'GGGDGG'],
-  soul:      ['南岸錄音街',0xf0b393,0x553944,0x9c4362,0xffaf86,0x9d5271,1,3,96,'TGGTGT'],
-  hiphop:    ['高架下街場',0xb28887,0x242d46,0x3445b1,0xf9c563,0x524989,0,4,91,'DDDGTG'],
-  electronic:['弧光港',0x9dbfce,0x253660,0x474ad3,0x74f7ff,0x282664,2,5,128,'DDVDDG'],
-  pop:       ['星光大道',0xf7c3b8,0x633978,0xb5448c,0xff96de,0x8746b0,1,6,108,'GDVDTG'],
-  vinyl:     ['漆盤工坊',0xd4af92,0x523837,0x7b4252,0xefc278,0x754568,0,1,84,'DGTDGD'],
-  radio:     ['長波電台城',0xe6d2a2,0x434358,0x3c6268,0x80eddd,0x415979,1,2,99,'TVGGTD'],
-  cassette:  ['磁帶巷',0xffcab0,0x5a4368,0x883e64,0xff7095,0x7a487b,0,3,106,'DGGDGD'],
-  tv:        ['彩光攝影棚',0xf4cdb1,0x403466,0xb93a60,0x67dcf2,0x484690,1,4,116,'TGDDVT'],
-  film:      ['銀幕港',0xd3ad93,0x433853,0x973456,0xffd295,0x3b3965,2,0,72,'VVTVVG'],
-  game:      ['像素街機城',0x9facbd,0x393070,0x2c3782,0x5ceec4,0x432981,1,5,136,'DGDVDD'],
-  internet:  ['雲端直播街',0xb69fce,0x2d345a,0x6338b5,0x75dcff,0x544289,2,6,120,'DGDVGD']
+  blues:     ['三角洲渡口',0xc8946b,0x383552,0x327ca3,0x9abfeb,0x45527a,1,0,74],
+  jazz:      ['月臺銅管街',0xdca181,0x322842,0x965060,0xffc477,0x483671,2,1,112],
+  rock:      ['峽谷車庫城',0xb38674,0x392133,0xbe313a,0xff7f63,0x784966,0,2,124],
+  soul:      ['南岸錄音街',0xf0b393,0x553944,0x9c4362,0xffaf86,0x9d5271,1,3,96],
+  hiphop:    ['高架下街場',0xb28887,0x242d46,0x3445b1,0xf9c563,0x524989,0,4,91],
+  electronic:['弧光港',0x9dbfce,0x253660,0x474ad3,0x74f7ff,0x282664,2,5,128],
+  pop:       ['星光大道',0xf7c3b8,0x633978,0xb5448c,0xff96de,0x8746b0,1,6,108],
+  vinyl:     ['漆盤工坊',0xd4af92,0x523837,0x7b4252,0xefc278,0x754568,0,1,84],
+  radio:     ['長波電台城',0xe6d2a2,0x434358,0x3c6268,0x80eddd,0x415979,1,2,99],
+  cassette:  ['磁帶巷',0xffcab0,0x5a4368,0x883e64,0xff7095,0x7a487b,0,3,106],
+  tv:        ['彩光攝影棚',0xf4cdb1,0x403466,0xb93a60,0x67dcf2,0x484690,1,4,116],
+  film:      ['銀幕港',0xd3ad93,0x433853,0x973456,0xffd295,0x3b3965,2,0,72],
+  game:      ['像素街機城',0x9facbd,0x393070,0x2c3782,0x5ceec4,0x432981,1,5,136],
+  internet:  ['雲端直播街',0xb69fce,0x2d345a,0x6338b5,0x75dcff,0x544289,2,6,120]
 };
 for(const [id,[name,stone,roof,silk,flower,sky,water,seed]] of Object.entries(festivals)){
   profiles[id]=[name,stone,roof,silk,0x3b5055,flower,sky,'festival',.45+seed*.13,water,seed];
 }
 export function plan(id){
-  const bpm=festivals[id]?.[8],band=festivals[id]?.[9];
+  const bpm=festivals[id]?.[8],band=!!festivals[id];
   const [name,stone,roof,silk,leaves,flower,sky,style,rise,water,seed]=profiles[id];
   const level=z=>rise*(clamp((15-z)/11,0,1)+clamp((-10-z)/11,0,1));
   const boxes=[];
   function block(x,z,w,d){boxes.push([x,z,w/2+.26,d/2+.26]);}
   // Ground-floor workshops face south, the two music rooms open onto the arcade.
-  const rooms=style!=='orbit'?[]:[
+  const rooms=style!=='orbit'?buildings(id,sites):[
     {x:-12,z:10.15,w:10.1,d:12,site:0,title:'紫藤弦樂廳',side:true},
     {x:-12,z:-15.5,w:10.3,d:12,site:2,title:'暮光琴房',side:true},
     ...sites.slice(3).map(([x,z],i)=>({x,z:z-1,w:9.45,d:8,site:i+3,title:['回環測量所','雲下氣象艙','草坡剪輯室'][i]}))
@@ -71,9 +71,9 @@ export function plan(id){
   }
   function passable(x,z,pad=0){
     if(Math.abs(x)>30.8||z < -33.4||z>32.3)return false;
-    if(style==='orbit'){
+    {
       // A balustrade separates the elevated promenade from the canal path.
-      if(x>5.18 && x<19.56 && z< -4.72 && z> -15.4){
+      if(style==='orbit' && x>5.18 && x<19.56 && z< -4.72 && z> -15.4){
         if(bridge(x,z)&&Math.abs(z+6)<.82-pad)return true;
         if(gallery(x,z))return Math.hypot(x-13.8,z+10)<4.58-pad && !boxes.some(([a,b,w,d])=>Math.abs(x-a)<w+pad&&Math.abs(z-b)<d+pad);
         return false;
@@ -81,7 +81,8 @@ export function plan(id){
       for(const room of rooms){
         const [u,v]=room.local(x,z),a=Math.abs(u),b=Math.abs(v);
         if(a>room.w/2+.34+pad||b>room.d/2+1.1)continue;
-        if(a<1.19-pad&&v>room.d/2-.65)return true;
+        if(a<(room.gate??1.19)-pad&&v>room.d/2-.65)
+          return !boxes.some(([cx,cz,w,d])=>Math.abs(x-cx)<w+pad && Math.abs(z-cz)<d+pad);
         if(b<room.d/2+.34+pad){
           if(a>room.w/2-.43-pad||b>room.d/2-.43-pad)return false;
           return !boxes.some(([cx,cz,w,d])=>Math.abs(x-cx)<w+pad && Math.abs(z-cz)<d+pad);

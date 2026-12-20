@@ -51,6 +51,15 @@ export class Kit{
     obj.matrix.premultiply(this.root);
     color.set(c);
     if(b.mesh){
+      if(b.count===b.mesh.instanceMatrix.count){
+        const old=b.mesh;
+        const grown=new T.InstancedMesh(old.geometry,old.material,b.count*2);
+        grown.instanceMatrix.array.set(old.instanceMatrix.array);
+        grown.setColorAt(0,color);
+        grown.instanceColor.array.set(old.instanceColor.array);
+        grown.frustumCulled=false;grown.castShadow=old.castShadow;grown.receiveShadow=old.receiveShadow;
+        this.scene.remove(old);old.dispose();this.scene.add(grown);b.mesh=grown;
+      }
       b.mesh.setMatrixAt(b.count,obj.matrix);
       b.mesh.setColorAt(b.count,color);
     }else b.items.push([obj.matrix.clone(),color.clone()]);

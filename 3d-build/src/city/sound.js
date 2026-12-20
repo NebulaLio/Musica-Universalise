@@ -70,6 +70,12 @@ export class CitySound{
   }
   cue(i){
     if(!this.on)return;
+    const room=this.city.rooms[i];
+    if(room?.job==='rope'||room?.fixture==='bells'){
+      this.chime(this.bus,50,this.ac.currentTime+.03,.28);
+      this.chime(this.bus,57,this.ac.currentTime+.56,.25);
+      return;
+    }
     if(this.city.style==='orbit'){
       const t=this.ac.currentTime+.02;
       if(i===1){
@@ -94,25 +100,59 @@ export class CitySound{
   clock(){
     return this.ac ? Math.max(0,this.step*this.beat+this.ac.currentTime-this.next) : 0;
   }
+  chime(out,key,at,volume){
+    for(const [ratio,amp,len] of [[.5,.52,4.3],[1,1,3.7],[1.196,.42,2.7],[1.51,.28,1.98],[2.01,.57,2.3],[2.69,.21,.95],[4.16,.085,.48]]){
+      this.note(out,key+12*Math.log2(ratio),at,len,amp*volume);
+    }
+  }
+  sustained(out,pitch,at,length,shape){
+    const ac=this.ac,env=ac.createGain(),v=ac.createOscillator();
+    this.waves??={};
+    const harmonics={
+      chant:[1,.51,.1,.055,.18,.095,.023,.012],flute:[1,.12,.024],
+      trumpet:[1,.78,.54,.43,.22,.08],sax:[1,.71,.24,.22,.37,.09],
+      organ:[1,.81,.04,.55,.018,.13],bow:[1,.52,.36,.23,.19,.116,.07],
+      synth:[1,.18,.51,.06,.27,.01,.08]
+    };
+    const a=harmonics[shape]||harmonics.chant;
+    this.waves[shape]??=ac.createPeriodicWave(new Float32Array(a.length+1),Float32Array.from([0,...a]));
+    v.setPeriodicWave(this.waves[shape]);v.frequency.value=440*2**((pitch-69)/12);
+    env.gain.setValueAtTime(.0001,at);
+    env.gain.linearRampToValueAtTime(.137,at+Math.min(.165,length*.23));
+    env.gain.linearRampToValueAtTime(.102,at+length*.79);
+    env.gain.exponentialRampToValueAtTime(.0001,at+length);
+    v.connect(env).connect(out);v.start(at);v.stop(at+length+.012);
+  }
   concert(i,n,root,at){
-    const out=this.lanes[i].gain,part=this.city.band[i],beat=this.beat;
-    const pitch=root+noteAt(n/2);
-    if(part==='D'){
+    const out=this.lanes[i].gain,room=this.city.rooms[i],beat=this.beat;
+    const melodic=['lute','electric','guitar','bass','organ','bow','drum','decks','harp','flute','trumpet','sax','piano','synth','chant','rope','sing','voice'];
+    const role=melodic.includes(room.job)?room.job:room.partner;
+    const med=this.city.id==='medieval';
+    const pitch=med?50+[0,2,3,5,7,5,3,2][(n>>2)%8]:root+noteAt(n/2);
+    if(role==='rope'){
+      if(n%12===0)this.chime(out,50+(n%24===0?0:7),at,.164);
+    }else if(role==='chant'||role==='voice'||role==='sing'){
+      if(n%4===0){
+        this.sustained(out,pitch,at,beat*4.08,'chant');
+        this.sustained(out,pitch+(i===0?12:7)+.045,at+.037,beat*4.08,'chant');
+      }
+    }else if(role==='drum'||role==='decks'||role==='dance'){
       if(!(n%2)){
         const kick=this.ac.createOscillator(),vol=this.ac.createGain();
-        kick.frequency.setValueAtTime(131,at);
-        kick.frequency.exponentialRampToValueAtTime(43,at+.12);
+        kick.frequency.setValueAtTime(role==='drum'?202:131,at);
+        kick.frequency.exponentialRampToValueAtTime(role==='drum'?77:43,at+.12);
         vol.gain.setValueAtTime(.38,at);
         vol.gain.exponentialRampToValueAtTime(.0001,at+.31);
         kick.connect(vol).connect(out);kick.start(at);kick.stop(at+.33);
       }else this.note(out,root-12+(n%4===3?7:0),at,beat*1.31,.23,'triangle');
-    }else if(part==='G'){
-      const down=n%2===0;
-      [0,7,12].forEach((k,j)=>this.note(out,pitch+(down?k:12-k),at+j*.016,beat*(down?2.25:1.2),down?.12:.049,'triangle'));
+    }else if(['guitar','electric','bass','lute','harp','piano'].includes(role)){
+      const bass=role==='bass',pluck=role==='lute'||role==='harp';
+      const p=pitch+(pluck?[0,7,12,7][n%4]:bass?-12:0);
+      this.note(out,p,at,beat*(pluck?3.44:2.56),.194,role==='harp'?'sine':'triangle');
+      this.note(out,p+12,at+.012,beat*1.36,.062);
+      if(!bass&&!pluck&&n%2===0)this.note(out,p+7,at+.026,beat*2.57,.088);
     }else if(!(n%2)){
-      this.note(out,pitch+12,at,beat*2.24,.19,'triangle');
-      this.note(out,pitch+24,at+.012,beat*1.77,part==='T'?.097:.039);
-      this.note(out,pitch+31,at+.023,beat*1.58,part==='T'?.054:.02);
+      this.sustained(out,pitch+(role==='organ'?0:12),at,beat*2.14,role);
     }
   }
   mix(p,heard,wet){
@@ -130,7 +170,7 @@ export class CitySound{
       const balance=(dx*Math.cos(p.yaw)+dz*Math.sin(p.yaw))/Math.max(5,dist);
       // Keep both gate voices in earshot at the calibration desk, even after synchronising.
       const echo=this.city.style==='orbit'&&i===0&&(this.phase>0||atDesk) ? .54 : 0;
-      gain.gain.setTargetAtTime((hall ? .115 : 1)*(.04+Math.max(echo,heard.has(i)?.51:0,.88*clamp(1-dist/20,0,1))),now,.14);
+      gain.gain.setTargetAtTime((hall?.115:room?.form&&room.site!==i?.24:1)*(.04+Math.max(echo,heard.has(i)?.51:0,.88*clamp(1-dist/20,0,1))),now,.14);
       pan.pan.setTargetAtTime(balance*.75,now,.1);
     });
     this.next=Math.max(this.next,now+.009);
@@ -139,7 +179,7 @@ export class CitySound{
       if(hall&&n%2===0)phrase(this,room.site,n>>1,this.next);
       const base=48+[2,5,0,7,1,4,2][seed]+modes[seed][(n>>3)%4];
       parts.forEach((line,i)=>{
-        if(this.city.band){this.concert(i,n,base,this.next);return;}
+        if(this.city.style!=='orbit'){this.concert(i,n,base,this.next);return;}
         let interval=line[(n+((i*seed)%4))%8];
         if(!interval)return;
         if((seed===0||seed===4)&&interval===16)interval--;

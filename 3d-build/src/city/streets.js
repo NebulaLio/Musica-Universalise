@@ -58,6 +58,7 @@ function ground(k,city){
   }
   for(const x of roads)for(const z of rows){
     const y=level(z)+.042;
+    if(style!=='orbit')continue;
     k.hoop(gold,x,y,z,3.13,true,false,true);
     k.hoop(bronze,x,y-.008,z,3.04,true,false,true);
     for(let i=0;i<12;i++){
@@ -239,7 +240,8 @@ export function skyline(k,city){
     const a=i*2.4,b=48+r()*74,h=3+Math.pow(r(),2)*19,w=2+r()*5;
     const x=b*Math.sin(a),z=b*Math.cos(a);
     k.box(shade(stone,.4+r()*.5),x,h/2-7,z,w,h+14,w);
-    k.put('cone',roof,x,h+1.3,z,w*1.39,3.9,w*1.39);
+    if(!city.band)k.put('cone',roof,x,h+1.3,z,w*1.39,3.9,w*1.39);
+    else k.box(city.silk,x,h+.2,z,w+.15,.42,w+.15,0,0,0,true);
     if(i%4===0){
       k.pole(roof,x,h+4.2,z,.32,5);
       k.pole(lit,x,h+6.7,z,.11,.7,true);
@@ -269,16 +271,15 @@ export function skyline(k,city){
     if(j<10)k.rod(gold,31.5,level(z)+1.08,z,31.5,level(z+6.42)+1.08,z+6.42,.065);
     if(j%2===1)tree(k,city,31.8,level(z),z,6);
   }
-  for(const x of [-25,0,25])for(const z of rows)for(const s of [-1,1]){
+  if(style==='orbit')for(const x of [0])for(const z of rows.slice(1))for(const s of [-1,1]){
     for(const dir of [-1,1]){
       const a=x+s*4.8,b=z+4.76*dir,y=level(b);
-      if(x===0&&z===22||style==='orbit'&&x!==0)continue;
       k.pole(dark,a,y+1.39,b,.05,2.84);
       k.pole(bronze,a,y+.27,b,.133,.54);
       lantern(k,a,y+3,b,.82);
       city.block(a,b,.23,.23);
     }
-    if(x!==0&&style!=='orbit')planter(k,city,x+s*5.3,level(z),z,3.6,true);
+
   }
   if(style!=='orbit')for(let j=0;j<12;j++){
     const x=45+Math.sin(j*.31)*5,z=-52+j*9;

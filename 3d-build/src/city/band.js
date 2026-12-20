@@ -1,9 +1,10 @@
+import {craft} from './craft.js';
 import * as T from 'three';
 import {V,lit,gold,dark,bronze} from './kit.js';
 import {TAU} from './plan.js';
 
 const black=0x191622,ivory=0xffedc8;
-export const poses={G:'guitar',D:'decks',T:'trumpet',V:'bow'};
+
 const line=[0,3,5,7,5,10,7,3,0,3,5,8,7,3,5,3];
 export const noteAt=beat=>line[Math.floor(beat)%16];
 
@@ -17,31 +18,57 @@ function body(){
   contour.bezierCurveTo(-.225,-.228,-.38,-.16,-.38,0);
   return new T.ExtrudeGeometry(contour,{depth:.085,curveSegments:17,bevelSize:.006,bevelThickness:.005,bevelSegments:3});
 }
-function guitar(k,beat,hold){
+function guitar(k,beat,hold,pose){
+  const lute=pose==='lute',electric=pose==='electric'||pose==='bass';
   const phase=beat*Math.PI,brush=Math.sin(phase-.12*Math.sin(2*phase));
   const root=k.root,m=new T.Matrix4().makeRotationZ(.29+.023*Math.sin(phase*.5));
   m.setPosition(-.008,1.026+.009*Math.sin(phase),.196);
   const at=(x,y,z)=>V(x,y,z).applyMatrix4(m);
   k.root=root.clone().multiply(m);
+  if(lute){
+    k.geos.lute??=new T.SphereGeometry(1,32,16);
+    k.put('lute',0x93491f,-.132,0,.016,.261,.181,.087);
+    k.put('lute',0xe7a959,-.132,0,.082,.249,.172,.017);
+    for(let n=0;n<8;n++)k.rod(gold,-.33,(n-4)*.02,.036,-.016,(n-4)*.03,.037,.002);
+  }else{
   k.geos.guitar??=body();
   k.put('guitar',0x803218,0,0,0,1,1,1);
-  k.put('guitar',0xe3a158,0,0,.087,1,1,.06);
+  k.put('guitar',electric?0xab342c:0xe3a158,0,0,.087,1,1,.06);
+  }
+  if(electric){
+    for(const x of [-.143,-.032,.055])k.box(ivory,x,0,.103,.029,.096,.013);
+    for(let i=0;i<3;i++)k.ball(gold,-.159+i*.05,-.113,.103,.024);
+  }else{
   k.put('pole',black,-.069,0,.095,.112,.005,.112,Math.PI/2);
   for(const r of [.057,.063,.071])k.hoop(r>.06?bronze:ivory,-.069,0,.098,r);
+  if(lute)for(let n=0;n<8;n++){
+    const a=n*Math.PI/4;
+    k.hoop(gold,-.069+.031*Math.cos(a),.031*Math.sin(a),.107,.021);
+  }
+  }
   k.box(black,-.245,0,.103,.04,.144,.016);
   k.box(ivory,-.238,0,.113,.006,.074,.007);
   k.box(0x451e10,.346,0,.064,.52,.063,.062);
   k.box(0x21151a,.321,0,.099,.58,.057,.012);
-  k.box(0x602f1a,.674,0,.079,.14,.071,.04);
+  k.box(0x602f1a,lute?.64:.674,0,lute?.023:.079,.14,.071,.04,0,lute?1.06:0);
   for(let j=0;j<20;j++){
     const x=.604-.843*(1-2**(-j/12));
     k.box(j?gold:ivory,x,0,.107,.0026,.057,.004);
     if([3,5,7,9,12,15].includes(j))k.dot(ivory,x+.011,0,.106,.008);
   }
-  for(let j=0;j<6;j++){
-    const h=(j-2.5)*.009;
+  const strings=pose==='bass'?4:lute?10:6;
+  for(let j=0;j<strings;j++){
+    const h=(j-(strings-1)/2)*.048/strings;
     k.rod(ivory,-.24,h*1.37,.118,.607,h,.112,.00088);
-    const x=.627+(j%3)*.043,s=j<3?-1:1;
+    const s=j<strings/2?-1:1;
+    if(lute){
+      const v=(j%5)*.026,x=.61+v*.49,z=.089-v*.88;
+      k.rod(ivory,.607,h,.112,x,.01*s,z,.001);
+      k.rod(black,x,s*.016,z,x,s*.049,z,.004);
+      k.ball(black,x,.057*s,z,.016,.018,.013);
+      continue;
+    }
+    const x=.627+(j%(strings/2))*.043;
     k.rod(gold,.607,h,.112,x,.018*s,.102,.001);
     k.rod(gold,x,s*.016,.103,x,s*.047,.103,.003);
     k.ball(ivory,x,.052*s,.1,.019,.014,.011);
@@ -108,8 +135,9 @@ function decks(k,beat,hold){
     hold(s,V(x,1.132+.019*Math.sin(beat*TAU+s),z-.117),V(0,-.38,1),V(-s,0,0),n=>V(x+s*(n-2)*.018,1.052+(n===0?.019:.003*n),z-.005*(n-2)**2));
   }
 }
-export function playBand(k,pose,beat,head,hold){
+export function playBand(k,pose,beat,head,cityId,hold){
   if(pose==='trumpet')trumpet(k,beat,head,hold);
-  if(pose==='guitar')guitar(k,beat,hold);
-  if(pose==='decks')decks(k,beat,hold);
+  else if(['guitar','lute','electric','bass'].includes(pose))guitar(k,beat,hold,pose);
+  else if(pose==='decks')decks(k,beat,hold);
+  else craft(k,pose,beat,head,cityId,hold);
 }
