@@ -2,7 +2,7 @@ import {cast} from './players.js';
 import {keyboard} from './chamber.js';
 import {tailoring,resident} from './tailor.js';
 import {Kit,bronze,dark,wood,lit,gold,shade} from './kit.js';
-import {random,sites,TAU,clamp} from './plan.js';
+import {random,TAU,clamp} from './plan.js';
 
 const hair=[0x352225,0x271d29,0xad6d40,0x49272a,0x211c28,0xc59155,0x4d3534];
 const skin=[0xe2aa7e,0xaa6243,0xffcca3,0xf6bd93,0x874e39];
@@ -20,7 +20,7 @@ function person(k,c,actor,t,wet,playing){
   const musician=pose==='cello'||pose==='bow';
   const seated=pose==='sit'||pose==='cello';
   const shift=seated?-.41:0;
-  const y=c.level(z);
+  const y=c.height(x,z);
   k.at(x,y,z,yaw,()=>{
     // Elliptical contact shade, also visible without dynamic shadows.
     k.ball(0x765960,0,.018,.02,.69,.025,.44);
@@ -144,6 +144,7 @@ function promenade(c,stops){
 }
 
 export function crowd(scene,c){
+  const sites=c.sites;
   const k=new Kit(scene,c.seed,true),rand=random(c.seed+58);
   const actors=[];
   const orbit=c.style==='orbit';
@@ -158,9 +159,10 @@ export function crowd(scene,c){
     for(const r of c.rooms){
       const {x,z,site,job,partner}=r;
       const place=(actor,pose,u,v,yaw)=>{
-        Object.assign(actor,{x:x+u,z:z+v,yaw,pose,band:true,site});
+        const [px,pz]=r.point(u,v);
+        Object.assign(actor,{x:px,z:pz,yaw:yaw+r.yaw,pose,band:true,site});
         if(['piano','organ','synth','decks','drum','console','play','scribe','sort','candle','serve','artisan','paint','gardener','camera'].includes(pose))
-          c.block(actor.x,actor.z+.49,1.34,.62);
+          r.block(u,v+.49,1.34,.62);
       };
       place(leads[site],job,-.96,.74,0);
       const mate=add(x,z,0,partner);
@@ -196,26 +198,19 @@ export function crowd(scene,c){
     add(-2.2,-27.54,.54,'cello');
   }
   // Closed routes around the city blocks. People pause to hear a performance.
-  const paths=[
-    [[-1,26],[-1,-27.5],[-24,-27.5],[-24,26]],
-    [[1,23],[24,23],[24,-27.5],[1,-27.5]],
-    [[-26,-26],[-26,-2],[26,-2],[26,-26]],
-    [[-.5,-1.5],[-25.5,-1.5],[-25.5,23.5],[-.5,23.5]]
-  ];
-  if(c.style==='orbit'){
-    // Stay on the market streets outside the workrooms.
-    paths.splice(0,4,
+  let paths;
+  if(orbit){
+    paths=[
       [[-.5,26],[-.5,-23],[-20,-23],[-20,-1],[-.5,-1]],
       [[1,26],[20.5,26],[20.5,1],[1,1]],
       [[-19,-23],[24,-23],[24,-20],[20.5,-20],[20.5,-23],[-19,-23.5]],
-      [[-1,25.5],[-24,25.5],[-24,29],[2,29],[2,-22],[-1,-22]]);
+      [[-1,25.5],[-24,25.5],[-24,29],[2,29],[2,-22],[-1,-22]]
+    ].map(stops=>promenade(c,stops));
+  }else{
+    // Resident circuits follow junctions in the district plan in both directions.
+    paths=[[0,3,1],[4,2,5],[5,3,4],[2,0,1]].map(tour=>tour.flatMap((u,j)=>
+      c.net.paths[u][tour[(j+1)%tour.length]].via.slice(0,-1).map(i=>c.net.nodes[i].slice(0,2))));
   }
-  if(!orbit)paths.splice(0,4,
-    [[-5,26.5],[-5,-23.5],[-20,-23.5],[-20,26.5]],
-    [[5,26],[20,26],[20,-24],[5,-24]],
-    [[-30,1.5],[30,1.5],[30,-23],[ -30,-23]],
-    [[-30,25.5],[5,25.5],[5,.5],[-30,.5]]);
-  for(let i=0;i<paths.length;i++)paths[i]=promenade(c,paths[i]);
   if(c.style==='orbit'){
     for(let i=0;i<6;i++)add((i%3-1)*1.4,-30.6+1.12*Math.floor(i/3),Math.PI,'sit');
   }
@@ -232,7 +227,25 @@ export function crowd(scene,c){
       if(actors.every(p=>Math.hypot(x-p.x,z-p.z)>1.6))break;
     }
     const actor=add(x,z,0,'walk',path);
+    if(!orbit){
+      const goal=path[(from+1)%path.length];
+      actor.yaw=Math.atan2(goal[0]-x,goal[1]-z);
+      actor.lane=(i%3===0?-.91:.86)+.23*Math.sin(i);
+    }
     actor.goal=(from+1)%path.length;actor.speed=1.05+rand()*.45;actor.pause=0;
+  }
+  if(c.id==='medieval'){
+    // Musicians on the landing and chandler's assistants behind the quay stalls.
+    for(const x of [-2.5,2.5,7.5,12.5]){
+      const vendor=add(x,34.16,0,'work');
+      vendor.line='鐘聲落下時，請帶一盞燭火走過橋。';
+    }
+    for(const x of [1.3,10.7]){
+      add(x,36.26,Math.PI+.19,'listen').line='從河對岸聽過來，鐘聲好像慢了一拍。';
+    }
+    for(const [x,z,pose,yaw] of [[21.6,7.3,'lute',.6],[28.4,6.2,'harp',-.71],[-48,-54,'chant',.61],[1.5,9.3,'lute',.16]]){
+      Object.assign(add(x,z,yaw,pose),{band:true,line:pose==='chant'?'下一節詠唱在山下的聖堂。':'旋律沿著河面，可以傳到對岸的燭市。'});
+    }
   }
   const company=cast(scene,c,actors);
   let warmed=false;
@@ -255,6 +268,12 @@ export function crowd(scene,c){
             if(rand()<.32)a.pause=rand()*3.3;
           }
         }
+      }
+      if(a.lane){
+        const head=a.route[a.goal],tail=a.route[(a.goal+a.route.length-1)%a.route.length];
+        const angle=Math.atan2(head[0]-tail[0],head[1]-tail[1]);
+        const offset=a.lane*Math.min(1,Math.hypot(a.x-tail[0],a.z-tail[1])/2,Math.hypot(head[0]-a.x,head[1]-a.z)/2);
+        a.ox=offset*Math.cos(angle);a.oz=-offset*Math.sin(angle);
       }
       if(a.pose==='lead'){
         const range=Math.hypot(cam.x-a.x,cam.z-a.z);

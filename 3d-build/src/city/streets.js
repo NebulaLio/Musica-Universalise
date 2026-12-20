@@ -1,8 +1,9 @@
+import {landscape} from './landscape.js';
 import {valley,lavender} from './valley.js';
 import {basin} from './water.js';
 import * as T from 'three';
 import {Kit,shade,paint,gold,bronze,wood,dark,lit,V} from './kit.js';
-import {TAU,sites,rows,roads,random} from './plan.js';
+import {TAU,rows,roads,random} from './plan.js';
 
 function paving(){
   const r=random(13);
@@ -88,8 +89,7 @@ function ground(k,city){
         k.rod(wood,11.4,y+.29,z-2,12.9,y+1.5,z+2,.06);
       }
     }
-    for(const side of [-1,1]){
-      if(style==='orbit' && side<0)continue;
+    for(const side of [1]){
       const x=side*12.5;
       k.box(city.stone,x,y-1.7,z,14.4,3.4,14.4);
       for(const s of [-1,1]){
@@ -113,10 +113,10 @@ export function tree(k,city,x,y,z,h,pine=false){
   k.pole(wood,x,y+h*.33,z,.115,h*.66);
   const snow=city.style==='castle';
   if(snow||pine){
-    for(let i=0;i<4;i++){
-      const w=h*(4-i)*.093;
-      k.put('cone',shade(city.leaves,.49+i*.17),x,y+h*(.43+i*.15),z,w,h*.46,w);
-      if(snow)k.put('cone',0xe3ddf6,x,y+h*(.49+i*.15),z,w*.73,h*.36,w*.73);
+    for(let i=0;i<6;i++){
+      const w=h*(6-i)*.069;
+      k.put('cone',shade(city.leaves,.49+i*.17),x,y+h*(.31+i*.119),z,w,h*.37,w);
+      if(snow)k.put('cone',0xe3ddf6,x,y+h*(.352+i*.119),z,w*.77,h*.297,w*.77);
     }
   }else for(let i=0;i<9;i++){
     const a=i*2.4,r=.11*h*Math.sqrt(i/5);
@@ -231,38 +231,12 @@ function facade(k,city,x,y,z,yaw,w,h,spire){
 export function skyline(k,city){
   const {level,style,stone,roof}=city;
   const r=k.random;
-  if(style==='orbit')valley(k,city);
-  else for(let i=0;i<140;i++){
-    const a=i*2.4,b=90+90*r(),h=26+r()*51;
-    k.put('cone',i%2?0x645783:0x584975,b*Math.sin(a),h/2-26,b*Math.cos(a),45+40*r(),h,40+36*r());
-  }
-  if(style!=='orbit')for(let i=0;i<310;i++){
-    const a=i*2.4,b=48+r()*74,h=3+Math.pow(r(),2)*19,w=2+r()*5;
-    const x=b*Math.sin(a),z=b*Math.cos(a);
-    k.box(shade(stone,.4+r()*.5),x,h/2-7,z,w,h+14,w);
-    if(!city.band)k.put('cone',roof,x,h+1.3,z,w*1.39,3.9,w*1.39);
-    else k.box(city.silk,x,h+.2,z,w+.15,.42,w+.15,0,0,0,true);
-    if(i%4===0){
-      k.pole(roof,x,h+4.2,z,.32,5);
-      k.pole(lit,x,h+6.7,z,.11,.7,true);
-    }
-    for(let j=0;j<5;j++)k.box(lit,x-w*.42+j*w*.2,h-1,z+Math.sign(-z)*w*.51,w*.08,.87,.06,0,0,0,true);
-  }
+  if(city.terrain)return landscape(k,city);
+  valley(k,city);
   for(let i=-4;i<=4;i++){
     const x=8.1*i;
-    if(style!=='orbit')facade(k,city,x,level(-38),-40.5,0,7.9,6.4+r()*4,i%3===1);
     if(i%2)facade(k,city,x,0,40,Math.PI,7.9,6.4,i%3===0);
     facade(k,city,-38,level(x),x,Math.PI/2,7.85,6.4*(i%2?1:2),i%4===0);
-  }
-  for(const z of [9.5,-15.5]){
-    const y=level(z-7);
-    if(style==='orbit')continue;
-    for(const s of [-1,1])facade(k,city,-12.5+3.25*s,y,z,0,6.45,6.4+r()*3,s>0);
-    for(const s of [-1,1]){
-      tree(k,city,-8.2,y,z+s*5,4.5+r()*2);
-      tree(k,city,-16.8,y,z+s*5,4+r()*2);
-      tree(k,city,18,y,z+s*5,4.7,true);
-    }
   }
   for(let j=0;j<11;j++){
     const z=-32+6.42*j;
@@ -280,10 +254,6 @@ export function skyline(k,city){
       city.block(a,b,.23,.23);
     }
 
-  }
-  if(style!=='orbit')for(let j=0;j<12;j++){
-    const x=45+Math.sin(j*.31)*5,z=-52+j*9;
-    k.at(x,0,z,Math.PI/2,()=>arch(k,city,0,2,0,4.5,2.1,.87,false));
   }
   return ground(k,city);
 }

@@ -28,11 +28,14 @@ export const patterns={
 };
 const gold=0xe1ae65,ivory=0xffe5c4,ink=0x201927;
 export function costume(mesh,c,a,slot,cache){
-  const [cut,base,alt,trim,hat,neck]=patterns[c.id];
+  const [cut,base,facing,trim,hat,neck]=patterns[c.id];
+  const civilian=cut==='habit'&&a.pose!=='chant';
+  const palette=[0x5c3339,0x365050,0x6b493b,0x423950,0x754933,0x48543b];
+  const alt=civilian?palette[a.i%6]:facing;
   const seated=!a.band&&['sit','piano','cello'].includes(a.pose);
   const veil=hat==='hood'&&a.pose==='chant'&&slot!==5&&a.i%3!==2;
-  const key=[slot,a.i%3,seated,!!a.route,veil,cut==='habit'?a.pose:null].join('/');
-  const cloth=a.i%3===1?alt:base;
+  const key=[slot,civilian?a.i%6:a.i%3,seated,!!a.route,veil,cut==='habit'?a.pose:null].join('/');
+  const cloth=civilian?palette[(a.i+2)%6]:a.i%3===1?alt:base;
   if(!cache.has(key))cache.set(key,tailor());
   const suit=new T.SkinnedMesh(cache.get(key),new T.MeshStandardMaterial({
     vertexColors:true,roughness:.83,side:T.DoubleSide
@@ -49,7 +52,10 @@ export function costume(mesh,c,a,slot,cache){
       float mask=1.-smoothstep(.002,.007,fwidth(p.y));
       float vine=abs(sin(theta*35.)*.015+p.y-.179);
       float trim=max(1.-smoothstep(.001,.004,vine),1.-smoothstep(.002,.006,abs(p.y-.217)));
-      diffuseColor.rgb*=.78+.18*twill+.21*thread*mask;
+      float braid=abs(sin(theta*24.+p.y*9.)*.017+p.y-.201);
+      float stitch=1.-smoothstep(.001,.003,braid);
+      diffuseColor.rgb*=.74+.23*twill+.25*thread*mask;
+      diffuseColor.rgb+=vec3(.36,.18,.061)*stitch;
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.47,.15),trim*.79);
     `);
   };
@@ -112,7 +118,7 @@ export function costume(mesh,c,a,slot,cache){
     const gown=long&&(!male||['habit','mantle','ranger'].includes(cut));
     const width=male?.233:.209;
     if(long&&!seated){
-      const bottom=gown?(cut==='tulle'?.44:cut==='ranger'?.31:.113):.57;
+      const bottom=gown?(civilian&&male?.459:cut==='tulle'?.44:cut==='ranger'?.31:.113):.57;
       const w=gown?(cut==='habit'?.286:cut==='brocade'||cut==='tulle'||cut==='frock'?.406:.326):.249;
       const d=w*(a.route?1.21:.879);
       const gap=gown&&cut!=='ranger'?0:cut==='tails'?1.28:.48;
@@ -175,6 +181,12 @@ export function costume(mesh,c,a,slot,cache){
     }
     if(cut==='habit'||cut==='mantle'||cut==='ranger'||cut==='hoodie'){
       const r=width+.012;
+      if(civilian){
+        lathe([[.87,width*1.09,.218],[.957,width*1.034,.206],[1.038,width*.937,.194],[1.212,width*.991,.218],[H-.195,width,.211]],cloth,chest,-.022,.003);
+        lathe([[.955,width*1.07,.217],[.961,width*1.07,.217,trim],[.971,width*1.07,.217],[1.007,width*1.022,.208]],0x483024,waist);
+        oval(0,.984,.195,.037,.029,.015,0xbf8a41,waist);
+        for(const s of [-1,1])oval(.145*s,.981,.149,.008,.008,.008,trim,waist);
+      }
       if(cut==='habit'){
         // Embroidered edge on the broader shoulder cape and a central clasp.
         patch(96,9,(u,i)=>{

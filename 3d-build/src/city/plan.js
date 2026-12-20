@@ -1,6 +1,6 @@
 import {buildings} from './districts.js';
-// Streets, terraces and music stations use the same coordinate system in metres.
-export const sites=[[0,22],[0,-3],[0,-28],[-25,22],[25,-3],[-25,-28]];
+import {network,arcadeSites} from './network.js';
+import {relief} from './relief.js';
 export const roads=[-25,0,25], rows=[22,-3,-28];
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const profiles={
@@ -35,6 +35,8 @@ for(const [id,[name,stone,roof,silk,flower,sky,water,seed]] of Object.entries(fe
 export function plan(id){
   const bpm=festivals[id]?.[8],band=!!festivals[id];
   const [name,stone,roof,silk,leaves,flower,sky,style,rise,water,seed]=profiles[id];
+  const net=network(id),orbit=style==='orbit';
+  const sites=orbit?arcadeSites:net.nodes.slice(0,6).map(([x,z])=>[x,z]);
   const level=z=>rise*(clamp((15-z)/11,0,1)+clamp((-10-z)/11,0,1));
   const boxes=[];
   function block(x,z,w,d){boxes.push([x,z,w/2+.26,d/2+.26]);}
@@ -45,11 +47,26 @@ export function plan(id){
     ...sites.slice(3).map(([x,z],i)=>({x,z:z-1,w:9.45,d:8,site:i+3,title:['回環測量所','雲下氣象艙','草坡剪輯室'][i]}))
   ];
   for(const r of rooms){
+    if(!orbit){
+      const [x,z,y,facing]=net.nodes[r.site];
+      const direction='NWSE'.indexOf(facing);
+      r.yaw=direction*Math.PI/2;
+      const sn=Math.round(Math.sin(r.yaw)),cs=Math.round(Math.cos(r.yaw));
+      r.y=y;r.x=x-sn*8.49;r.z=z-cs*8.49;
+      r.local=(x,z)=>[cs*(x-r.x)-sn*(z-r.z),sn*(x-r.x)+cs*(z-r.z)];
+      r.point=(u,v)=>[r.x+u*cs+v*sn,r.z-u*sn+v*cs];
+      r.block=(u,v,w,d)=>block(...r.point(u,v),sn?d:w,sn?w:d);
+      continue;
+    }
     r.y=level(r.z);
     r.local=(x,z)=>r.side?[r.z-z,x-r.x]:[x-r.x,z-r.z];
     r.point=(u,v)=>r.side?[r.x+v,r.z-u]:[r.x+u,r.z+v];
   }
-  const roomAt=(x,z)=>rooms.find(r=>Math.abs(x-r.x)<(r.side?r.d:r.w)/2&&Math.abs(z-r.z)<(r.side?r.w:r.d)/2);
+  const terrain=orbit?null:relief(id,net,rooms);
+  const roomAt=(x,z)=>rooms.find(r=>{
+    const [u,v]=r.local(x,z);
+    return Math.abs(u)<r.w/2&&Math.abs(v)<r.d/2;
+  });
   const gallery=(x,z)=>style==='orbit'&&Math.hypot(x-13.8,z+10)<4.9;
   const bridge=(x,z)=>style==='orbit'&&x>5.18&&x<13.85&&Math.abs(z+6)<1.1;
   const doors=style==='orbit'?[
@@ -58,7 +75,7 @@ export function plan(id){
     {site:1,name:'燈塔棧橋',x:2.36,z:-6,yaw:Math.PI/2}
   ]:[];
   function height(x,z){
-    if(style!=='orbit')return level(z);
+    if(terrain)return terrain.height(x,z);
     if(bridge(x,z))return level(-6)+clamp((x-5.2)/5.6,0,1)*2.6;
     if(gallery(x,z))return level(-6)+2.6;
     const room=roomAt(x,z);
@@ -70,7 +87,7 @@ export function plan(id){
     return level(z);
   }
   function passable(x,z,pad=0){
-    if(Math.abs(x)>30.8||z < -33.4||z>32.3)return false;
+    if(terrain?!terrain.access(x,z,pad):Math.abs(x)>30.8||z < -33.4||z>32.3)return false;
     {
       // A balustrade separates the elevated promenade from the canal path.
       if(style==='orbit' && x>5.18 && x<19.56 && z< -4.72 && z> -15.4){
@@ -90,10 +107,10 @@ export function plan(id){
       }
     }
     // Each street has a continuous promenade through the gardens and over the canal.
-    if(!roads.some(c=>Math.abs(x-c)<5.4-pad) && !rows.some(c=>Math.abs(z-c)<5.45-pad))return false;
+    if(orbit&&!roads.some(c=>Math.abs(x-c)<5.4-pad) && !rows.some(c=>Math.abs(z-c)<5.45-pad))return false;
     return !boxes.some(([cx,cz,w,d])=>Math.abs(x-cx)<w+pad && Math.abs(z-cz)<d+pad);
   }
-  return {id,bpm,band,name,stone,roof,silk,leaves,flower,sky,style,rise,water,seed,level,block,passable,height,rooms,roomAt,gallery,bridge,doors};
+  return {id,net,terrain,sites,bpm,band,name,stone,roof,silk,leaves,flower,sky,style,rise,water,seed,level,block,passable,height,rooms,roomAt,gallery,bridge,doors};
 }
 export function random(seed){
   let n=(seed+1)*48271;

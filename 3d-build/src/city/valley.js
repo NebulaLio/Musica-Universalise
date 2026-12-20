@@ -148,11 +148,12 @@ export function drape(k,x,y,z,w,sag,seed){
 
 // Triplanar mineral grain shared by stonework, lintels and carved trim.
 // World coordinates keep the grain at the same scale across instanced blocks.
-export function stoneFinish(k){
+export function stoneFinish(k,c){
+  if(c.id==='medieval')k.solid.defines={...k.solid.defines,QUARRY:1};
   k.solid.onBeforeCompile=shader=>{
-    shader.vertexShader='varying vec3 masonry;\n'+shader.vertexShader.replace('#include <project_vertex>',
-      '#include <project_vertex>\n masonry=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
-    shader.fragmentShader=`varying vec3 masonry;
+    shader.vertexShader='varying vec3 masonry; varying float stoneWall;\n'+shader.vertexShader.replace('#include <project_vertex>',
+      '#include <project_vertex>\n masonry=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz; stoneWall=step(1.45,length(instanceMatrix[1].xyz))*step(1.32,max(length(instanceMatrix[0].xyz),length(instanceMatrix[2].xyz)));');
+    shader.fragmentShader=`varying vec3 masonry; varying float stoneWall;
       float hashStone(vec3 p){
         p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);
       }
@@ -166,6 +167,18 @@ export function stoneFinish(k){
         vec3 pStone=masonry*vec3(1.7,2.5,1.7);
         float mineral=stoneNoise(pStone)+stoneNoise(pStone*5.2)*.45+stoneNoise(pStone*22.)*.34;
         diffuseColor.rgb*=.69+mineral*.33;
+        #ifdef QUARRY
+        if(stoneWall>.5){
+          vec2 brick=vec2((masonry.x+masonry.z)*1.36,masonry.y*3.41);
+          brick.x+=floor(brick.y)*.51;
+          brick+=mineral*.03;
+          vec2 grout=abs(fract(brick)-.5);
+          float seam=smoothstep(.456,.494,max(grout.x,grout.y));
+          float weathering=hashStone(vec3(floor(brick),.31));
+          float lod=1.-smoothstep(.06,.52,fwidth(brick.y));
+          diffuseColor.rgb*=mix(1.,.81+.31*weathering-.34*seam,lod);
+        }
+        #endif
       `);
   };
 }

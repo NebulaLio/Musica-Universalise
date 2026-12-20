@@ -1,5 +1,5 @@
 import {frontage} from './fronts.js';
-import {avenue,surroundings} from './avenues.js';
+import {avenue} from './avenues.js';
 import * as T from 'three';
 import {TAU} from './plan.js';
 import {dark,bronze,gold,lit,wood,paint,shade,V} from './kit.js';
@@ -48,7 +48,8 @@ function sign(k,r,color,top){
     ctx.fillText(r.title.split('').join(' '),w/2,126,w-36);
   });
   const m=new T.Mesh(new T.PlaneGeometry(2.47,.445),new T.MeshBasicMaterial({map}));
-  m.position.set(r.x,r.y+top,r.z+r.d/2+.413);k.scene.add(m);
+  const [x,z]=r.point(0,r.d/2+.413);
+  m.position.set(x,r.y+top,z);m.rotation.y=r.yaw;k.scene.add(m);
   k.box(wood,0,top,r.d/2+.294,2.55,.52,.227);
 }
 
@@ -196,9 +197,8 @@ function hall(k,c,r){
 
 export function festival(k,c){
   const effects=[];
-  surroundings(k,c);
   for(const r of c.rooms){
-    k.at(r.x,r.y,r.z,0,()=>{
+    k.at(r.x,r.y,r.z,r.yaw,()=>{
       hall(k,c,r);
       avenue(k,c,r);
       frontage(k,c,r);

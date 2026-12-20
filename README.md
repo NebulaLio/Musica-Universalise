@@ -6,7 +6,21 @@
 
 ![主星圖，左側是藝術音樂，右側是流行宇宙，下方是媒介宇宙，中央是創聲星](readme-assets/nexus.webp)
 
-## 在中世紀的暮鐘山城聽第一聲鐘
+## 從山上走到河邊
+
+在[藝術音樂](https://nebulalio.github.io/Musica-Universalise/classic.html)選「中世紀」→「霧冠修道院」→「漫步城市」。轉身下山，沿路牌找「月河聖堂」。你會經過石砌民居和花圃，聽見魯特琴和豎琴，再從雙塔前的廣場踏上點滿蠟燭的石橋。
+
+![從燭市沿石橋望向月河聖堂，左方是上山的道路和修道院](readme-assets/candle-bridge.webp)
+
+| 霧冠修道院前的山路 | 地圖上選擇石橋燭市 |
+| --- | --- |
+| ![從修道院旁沿坡道俯看木構民宅和路牌](readme-assets/mountain-street.webp) | ![暮鐘山城步行地圖，青色路線跨過東側石橋](readme-assets/mountain-map.webp) |
+
+- 星球上的其餘地點會顯示距離。數值以城裡的路線和坡度計算，起點和終點是各站的入口廣場。星球上的虛線表示選點順序。
+- 按 `M` 或點「地圖」查看從目前位置出發的距離。選「沿街步行」再點地點就會循路前進。移動、轉向或點「停止」可以接手。選「直接抵達」可跳過步行。
+- 從修道院到聖堂約 **122 公尺**，下降 **20 公尺**。從聖堂過橋到燭市約 **41 公尺**。直接選修道院到燭市會在橋頭轉彎，約 **149 公尺**。
+
+### 在中世紀的暮鐘山城聽第一聲鐘
 
 在[藝術音樂](https://nebulalio.github.io/Musica-Universalise/classic.html)選「中世紀」→「霧冠修道院」→「漫步城市」。打開聲音，按住 `W` 穿過尖拱門，從唱經席旁走過。靠近領唱修士按 `E` 交談。按 `M` 選「雙鐘迴廊」，看守鐘人拉動鐘繩，再到「月河聖堂」找豎琴手。
 
@@ -34,7 +48,7 @@
 
 ## 街角的演奏者
 
-藝術音樂、流行和媒介三個宇宙的 21 顆行星，共有 126 個步行地點。選擇「漫步城市」就能走近樂手。試試在「藍調」看吉他手的掃弦，在「爵士」看小號的活塞，或到「嘻哈」看 DJ 在兩張唱片之間切換。每座城都參照地點原畫搭建場館和工作區，沿用相同的六站路網。按「手記」可以對照原畫。
+藝術音樂、流行和媒介三個宇宙的 21 顆行星，共有 126 個步行地點。選擇「漫步城市」就能走近樂手。試試在「藍調」看吉他手的掃弦，在「爵士」看小號的活塞，或到「嘻哈」看 DJ 在兩張唱片之間切換。每座城的六個地點各有連通路線。巴洛克沿運河兩岸展開，古典由中軸連接庭院，爵士沿鐵道穿過街區。按「手記」可以對照原畫。
 
 居民使用 [Microsoft Rocketbox 的八款成人模型](assets/cast/README.md)。每顆星球有獨立的服裝設計，從中世紀的兜帽披肩、文藝復興的褶領，到爵士樂手的背心和電子琴手的耳機，服飾跟著身體骨架一起動。走路用原有的步行動畫。演奏時，程式根據拍點和樂器的位置，即時計算肩、肘、手腕與手指的動作。開啟系統的「減少動態效果」會讓演奏者保持靜止。
 
@@ -86,7 +100,8 @@ python -m http.server 8000 --bind 127.0.0.1
 <summary><strong>開發入口與素材說明</strong></summary>
 
 - [3d-build/src/nexus.js](3d-build/src/nexus.js) 控制主星圖。修改後在 [3d-build/](3d-build/) 執行 `pnpm install` 和 `pnpm build`，重新產生 `nexus.bundle.js`。
-- [城市程式](3d-build/src/city/)使用 Three.js。單獨更新城市時，從根目錄執行 `pnpm --dir 3d-build run city` 產生 `city.bundle.js`。有 Playwright 與 Chrome 的環境可執行 `node _tools/check-cities.cjs http://localhost:8000/` 檢查 21 顆行星的路線、人物骨架、音訊、觸控與返回流程。
+- [城市程式](3d-build/src/city/)使用 Three.js。單獨更新城市時，從根目錄執行 `pnpm --dir 3d-build run city` 產生 `city.bundle.js`。有 Playwright 與 Chrome 的環境可執行 `node _tools/check-cities.cjs http://localhost:8000/` 檢查 21 顆行星的 630 條步行路線（往返分開計算）、人物骨架、音訊、觸控與返回流程。
+- [各城路網](3d-build/src/city/routes.js)記錄入口、岔路、河岸和高程。[路線計算](3d-build/src/city/network.js)也收錄當代既有的石門、棧橋周邊動線。[地形](3d-build/src/city/relief.js)使用半公尺網格，讓地面、玩家和居民共用一份高度資料。
 - [planet-atlas.js](planet-atlas.js) 負責行星與地點選擇，[visit.js](visit.js) 處理現場互動。[studio.js](studio.js) 和 [tides.js](tides.js) 負責創聲星編輯器及播放。
 - [錄音目錄](audio/manifest.json)　·　[第三方元件與錄音說明](THIRD_PARTY_NOTICES.md)
 

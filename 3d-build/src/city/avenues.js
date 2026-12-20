@@ -62,7 +62,7 @@ export function avenue(k,c,r){
         for(const a of side)k.pole(bronze,s*2.687+a*.46,.263,-.77+j*.757,.051,.523);
       }
     }
-    if(site===2)for(const s of side)c.block(r.x+s*2.687,r.z+.4,1.28,2.77);
+    if(site===2)for(const s of side)r.block(s*2.687,.4,1.28,2.77);
     if(site===0||site===2){
       for(const s of side){
         k.box(0x541942,s*1.966,2.556,-d+.352,.648,3.32,.109);
@@ -91,7 +91,7 @@ export function avenue(k,c,r){
           for(let i=0;i<4;i++)k.box(i%2?bronze:dark,0,1.066+i*.098,0,.619,.091,.46,0,i*.119);
           lantern(k,-.452,1.299,0,.63);
         });
-        c.block(r.x+2.85*s,r.z+1.43,1.39,.836);
+        r.block(2.85*s,1.43,1.39,.836);
       }
     }
     if(site===5)for(const s of side)for(let j=0;j<16;j++){
@@ -152,7 +152,7 @@ export function avenue(k,c,r){
         k.pole(wood,x,.38,z,.218,.753);
         for(const v of [.102,.286,.568,.691])k.hoop(gold,x,v,z,.217,true);
       }
-      c.block(r.x+s*3,r.z+d+.52,1.52,.505);
+      r.block(s*3,d+.52,1.52,.505);
     }
     lampString(-w,d+.96,3.54,w*2,23);
   }
@@ -187,51 +187,3 @@ export function avenue(k,c,r){
 const cream=0xffdbab;
 
 // Larger landmarks sit beyond the floor plan, visible from the intervening streets.
-export function surroundings(k,c){
-  const {id,level,roof,stone,flower}=c;
-  const art=!c.band;
-  for(const z of [9.5,-15.5]){
-    const y=level(z-7);
-    if(id==='medieval'||id==='renaissance'||id==='modern'||id==='romantic'){
-      for(let j=0;j<18;j++)tree(k,c,18.53,y,z-6+j*.687,1.43+2.1*k.random(),j%2===0);
-    }
-    if(!art){
-      // Extra hub on the western block, with a distinctive skyline per industry.
-      k.at(-12.5,y,z,0,()=>{
-        if(['radio','hiphop','internet','tv'].includes(id)){
-          for(let j=0;j<20;j++){
-            const t=j*.822,w=2.47-j*.102;
-            for(const s of [-1,1]){
-              k.rod(ink,w*s,t,0,(w-.102)*s,t+.822,0,.102);
-              k.rod(bronze,w*s,t,0,-(w-.102)*s,t+.822,0,.054);
-            }
-            k.ball(flower,0,16.347,0,.247,.247,.247,true);
-          }
-        }else if(['electronic','pop','game','film'].includes(id)){
-          for(let j=0;j<8;j++)k.put('ring',flower,0,7.2+j*.69,0,5.2-.237*j,5.2-.237*j,5.2-.237*j,Math.PI/2,0,.29,true);
-        }else{
-          for(let s of [-1,1]){
-            k.pole(roof,3.81*s,6,0,.62,12);
-            for(let j=0;j<3;j++)k.pole(stone,3.81*s,11+j*.33,0,.72,.136);
-          }
-        }
-      });
-    }
-    if(id==='medieval'||id==='baroque'||id==='jazz'||id==='cassette'||id==='blues'||id==='radio'){
-      // Elevated crossing, piers and spans across the water garden.
-      for(let j=0;j<4;j++){
-        const x=6.54+j*3.94;
-        k.box(stone,x,y+.916,z,.438,1.834,1.277);
-        k.pole(bronze,x,y+2.76,z,.059,1.61);
-        lantern(k,x,y+3.63,z,.76);
-        if(j===3)break;
-        for(let n=0;n<20;n++){
-          const a=(n+.5)*Math.PI/20;
-          k.box(stone,x+1.97+1.97*Math.cos(a),y+.22+1.87*Math.sin(a),z,.372,.31,1.128,0,0,a);
-        }
-      }
-      k.box(roof,12.5,y+2.167,z,12.27,.26,1.48);
-      for(const s of [-1,1])k.box(bronze,12.5,y+2.877,z+s*.697,12.27,.088,.09);
-    }
-  }
-}

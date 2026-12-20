@@ -294,6 +294,7 @@ export function cast(scene,c,actors){
         rig.clip=gltf.animations[0];
         rig.action=rig.mixer.clipAction(rig.clip).play();
       }
+      if(a.route)body.scale.multiplyScalar(.94+.09*(.5+.5*Math.sin(a.phase*7)));
       body.visible=false;scene.add(body);
     }
   });
@@ -304,9 +305,9 @@ export function cast(scene,c,actors){
     body.visible=visible;
     if(!visible)return true;
     mesh.castShadow=state.suit.castShadow=d<22;
-    const y=c.height(a.x,a.z);
-    body.position.set(a.x,y,a.z);body.rotation.y=a.yaw;
-    k.at(a.x,y,a.z,a.yaw,()=>{
+    const x=a.x+(a.ox||0),z=a.z+(a.oz||0),y=c.height(x,z)+(c.terrain?.bridge(x,z)?.016:0);
+    body.position.set(x,y,z);body.rotation.y=a.yaw;
+    k.at(x,y,z,a.yaw,()=>{
       if(k.contact)k.put('contact',0xffffff,0,c.roomAt(a.x,a.z)?.side?.048:.026,.016,1.33,1,.89);
       if(a.route){
         const dt=Math.max(0,t-(state.last??t));

@@ -1,6 +1,6 @@
 import {noteAt} from './band.js';
 import {phrase} from './chamber.js';
-import {clamp,sites} from './plan.js';
+import {clamp} from './plan.js';
 
 // Six eight-step parts. A nearby player is audible before they join the score.
 const parts=[
@@ -163,10 +163,12 @@ export class CitySound{
     this.roomBus.gain.setTargetAtTime(hall?1:0,now,.115);
     this.wind.gain.setTargetAtTime((.043+.133*wet)*(room ? .14 : 1),now,.55);
     this.low.frequency.setTargetAtTime(230+wet*1370,now,.55);
+    const sites=this.city.sites;
     const atDesk=Math.hypot(p.x-sites[3][0],p.z-sites[3][1])<10;
     this.lanes.forEach(({gain,pan},i)=>{
-      const dx=sites[i][0]-p.x,dz=sites[i][1]-p.z;
-      const dist=Math.hypot(dx,dz);
+      const r=this.city.rooms[i],source=r?.form?r.point(-.96,.74):sites[i];
+      const dx=source[0]-p.x,dz=source[1]-p.z;
+      const dist=Math.hypot(dx,dz,r?.form?r.y-this.city.height(p.x,p.z):0);
       const balance=(dx*Math.cos(p.yaw)+dz*Math.sin(p.yaw))/Math.max(5,dist);
       // Keep both gate voices in earshot at the calibration desk, even after synchronising.
       const echo=this.city.style==='orbit'&&i===0&&(this.phase>0||atDesk) ? .54 : 0;

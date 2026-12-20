@@ -1,4 +1,19 @@
-import {sites} from './plan.js';
+function chart(c){
+  const {net:{nodes,edges,river}}=c;
+  const xs=nodes.map(p=>p[0]),zs=nodes.map(p=>p[1]);
+  const left=Math.min(...xs)-14,top=Math.min(...zs)-14;
+  const w=Math.max(...xs)-left+14,h=Math.max(...zs)-top+14;
+  const key=Math.max(w,h)/108;
+  const water=river?(river[0]==='x'?'<path d="M'+river[1]+' '+top+'v'+h+'"':'<path d="M'+left+' '+river[1]+'h'+w+'"')+' stroke="#336674" stroke-width="'+river[2]*2+'"/>':'';
+  const trace=e=>'M'+e.a[0]+' '+e.a[1]+'L'+e.b[0]+' '+e.b[1];
+  const stroke=(list,color,width)=>'<path d="'+list.map(trace).join('')+'" fill="none" stroke-linecap="round" stroke="'+color+'" stroke-width="'+width+'"/>';
+  const buildings=c.rooms.map(r=>'<rect x="'+(r.x-r.w/2)+'" y="'+(r.z-r.d/2)+'" width="'+r.w+'" height="'+r.d+'" fill="#e1b275" fill-opacity=".25"/>').join('');
+  return '<svg viewBox="'+[left,top,w,h].join(' ')+'" aria-label="步行道路、地點與目前位置">'+water+buildings+
+    stroke(edges,'#c8ac85',key*1.06)+stroke(edges.filter(e=>e.span),'#ffe1b0',key*2.9)+
+    '<polyline class="city-line" fill="none" stroke="#88f5de" stroke-width="'+key*1.56+'" stroke-linejoin="round"/>'+
+    nodes.slice(0,6).map(([x,z],i)=>'<g data-to="'+i+'" transform="translate('+x+' '+z+') scale('+key+')"><circle r="5.08"/><text y="1.84">'+(i+1)+'</text></g>').join('')+
+    '<path class="city-you" fill="#8af8eb" stroke="#17243b" stroke-width=".47" d="M0 -4L2.45 2L0 1L-2.45 2Z"/></svg>';
+}
 
 const icons={
   notes:'M9 18V5l11-2v13M9 9l11-2M9 18a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0M20 16a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0',
@@ -13,6 +28,7 @@ function icon(id){
 const pad=n=>String(n).padStart(2,'0');
 
 export function hud(visit,c){
+  const sites=c.sites;
   const ui=document.createElement('div');
   ui.className='city-ui';
   ui.innerHTML=`
@@ -33,6 +49,7 @@ export function hud(visit,c){
     <div class="city-stick"><i></i></div>
     <button class="city-tag"></button>
     <div class="city-interact"><button class="city-talk"></button></div>
+    <button class="city-trip" hidden><span></span>　停止 ×</button>
     <div class="city-status" role="status"></div>
     <div class="city-sheet" hidden>
       <button class="city-dismiss" aria-label="收起">×</button>
@@ -42,14 +59,9 @@ export function hud(visit,c){
       </div>
       <div class="city-map">
         <small>步行地圖　 /　${c.name}</small>
-        <svg viewBox="-38 -39 76 77" aria-label="街道與目前位置">
-          <path d="M-25 -33V32M0 -33V32M25 -33V32M-31 -28H31M-31 -3H31M-31 22H31" stroke="#aa966b" stroke-width="2" fill="none"/>
-          <path d="M6 -10h13v-11H6zM6 4h13v11H6z" fill="#30606d"/>
-          <path d="M-19 -10h13v-11h-13zM-19 4h13v11h-13z" fill="#443e38"/>
-          ${sites.map(([x,z],i)=>'<g data-to="'+i+'"><circle cx="'+x+'" cy="'+z+'" r="4.3"/><text x="'+x+'" y="'+(z+1.65)+'">'+(i+1)+'</text></g>').join('')}
-          <path class="city-you" fill="#8af8eb" stroke="#17243b" stroke-width=".4" d="M0 -3L2 2L0 1L-2 2Z"/>
-        </svg>
-        <div class="city-stops">${sites.map((_,i)=>'<button data-to="'+i+'">'+pad(i+1)+'　'+districtFor(c.id,i).name+'</button>').join('')}</div>
+        ${chart(c)}
+        <div class="city-mode"><button data-walk="tour">沿街步行</button><button data-walk="jump">直接抵達</button></div>
+        <div class="city-stops">${sites.map((_,i)=>'<button data-to="'+i+'">'+pad(i+1)+'　'+districtFor(c.id,i).name+'<span></span></button>').join('')}</div>
         ${c.doors.length?'<div class="city-doors">'+c.doors.map((r,i)=>'<button data-door="'+i+'">'+r.name+' ↗</button>').join('')+'</div>':''}
         <div class="city-footnote">點選地點前往　 ·　◆ 已加入合奏</div>
       </div>

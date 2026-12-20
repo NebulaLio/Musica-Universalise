@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {Kit,gold,bronze,dark,lit,wood} from './kit.js';
-import {sites,TAU} from './plan.js';
+import {TAU} from './plan.js';
 
 // A pair of travelling lights follows the same delay as the two ostinati.
 export function signals(scene,c,beat){

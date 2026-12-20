@@ -45,6 +45,7 @@ const base=process.argv[2]||'http://127.0.0.1:8099/';
     assert.equal(await active(),1);
     assert.equal(await page.evaluate(()=>MusicUniverse.atlas.district.city.phase),7);
     await page.keyboard.press('m');
+    await click('[data-walk=jump]');
     await click('.city-stops [data-to="3"]');
     await page.keyboard.press('e');
     await click('.city-act');
@@ -158,7 +159,7 @@ const base=process.argv[2]||'http://127.0.0.1:8099/';
     console.log('Walking, phase, audio, weather, journal, return passed');
 
     await page.emulateMedia({reducedMotion:'reduce'});
-    const patterns=new Set();
+    const patterns=new Set(),networks=new Set();
     for(const file of ['universe-2','universe-3','classic']){
       await page.goto(new URL(file+'.html',base).href);
       for(let i=0;i<7;i++){
@@ -188,11 +189,18 @@ const base=process.argv[2]||'http://127.0.0.1:8099/';
           if(city.id==='medieval'&&actors.some(p=>p.pose==='bow'||p.pose==='piano'))throw Error('Wrong era');
 
           const map=street.city;
-          const seen=new Set(),q=[[0,28]],key=(x,z)=>(x+34)*256+z;
+          const seen=new Set(),q=[map.sites[0]],key=(x,z)=>(x+110)*1024+z;
           while(q.length){
             const [x,z]=q.pop();
             if(seen.has(key(x,z))||!map.passable(x,z))continue;
             seen.add(key(x,z));q.push([x+.5,z],[x-.5,z],[x,z+.5],[x,z-.5]);
+          }
+          for(const e of map.net.edges){
+            const steps=Math.ceil(e.len*10);
+            for(let k=0;k<=steps;k++){
+              const x=e.a[0]+k*e.dx/steps,z=e.a[1]+k*e.dz/steps;
+              if(!map.passable(x,z))throw Error(map.id+' street blocked '+e.i+' to '+e.j+' at '+x+' '+z);
+            }
           }
           const loops=new Set(street.crowd.actors.map(a=>a.route).filter(Boolean));
           if(loops.size!==4)throw Error('Missing walks');
@@ -225,19 +233,43 @@ const base=process.argv[2]||'http://127.0.0.1:8099/';
             }
             street.panel('talk');street.perform();
           }
-          return [map.id,street.heard.size,seen.size,actors.length,instrument.pose,costume];
+          for(let s=0;s<6;s++)for(let offset=1;offset<6;offset++){
+            const end=(s+offset)%6;
+            street.go(s);
+            street.panel('map');
+            const guide=street.paths[end],estimate=window.MusicaStreet.distances(map.id)[s][end];
+            if(!(Math.abs(estimate-guide.metres)<2))throw Error(map.id+' wrong route estimate '+estimate+' '+guide.metres);
+            street.travel(end);
+            const start=street.distance;
+            for(let n=0;n<1500&&street.tour;n++)street.walk(.06);
+            const [x,z]=map.net.nodes[end],d=street.distance-start;
+            if(street.tour||street.active!==end||Math.hypot(x-street.avatar.x,z-street.avatar.z)>.11||Math.abs(d-guide.metres)>1.2)
+              throw Error(map.id+' walk '+s+' to '+end+' stopped at '+JSON.stringify(street.avatar)+' after '+d+' of '+guide.metres+'m');
+          }
+          if(map.id==='medieval'){
+            if(!(map.net.nodes[0][2]-map.net.nodes[2][2]>=18))throw Error('Missing hill');
+            if(map.passable(0,23.5)||!map.passable(25,23.5))throw Error('Crossing bypasses the stone bridge');
+            street.go(0);
+            street.keys.add('KeyW');for(let t=0;t<31;t++)street.walk(.06);street.keys.clear();
+            street.panel('map');street.travel(5);
+            for(let n=0;n<1500&&street.tour;n++)street.walk(.06);
+            if(street.active!==5||street.tour)throw Error('Failed to reach market from the choir');
+          }
+          street.go(0);
+          return [map.id,street.heard.size,seen.size,actors.length,instrument.pose,costume,JSON.stringify(map.net.lines)];
         });
-        assert.equal(result[1],6);patterns.add(result[5]);console.log(...result);
+        assert.equal(result[1],6);patterns.add(result[5]);networks.add(result[6]);console.log(...result.slice(0,6));
         // Exit before the pending Web Audio resume has settled.
         await page.evaluate(()=>{
           for(const sel of ['.city-journal','.city-resume','.city-back'])document.querySelector(sel).click();
         });
         assert.equal(await page.locator('.city-ui').count(),0);
-        assert.equal(await page.locator('.atlas-stops [aria-pressed=true]').textContent(),'06');
+        assert.equal(await page.locator('.atlas-stops [aria-pressed=true]').textContent(),'01');
         await click('.atlas-back');
       }
     }
-    assert.equal(patterns.size,21);
+    assert.equal(patterns.size,21);assert.equal(networks.size,21);
+    console.log('21 district plans and all 630 directed walks passed');
     await page.setViewportSize({width:3840,height:2160});
     await enter(6);
     for(const sel of ['.city-back','.city-heading','.city-tools','.city-talk','.city-parts']){
@@ -261,6 +293,7 @@ const base=process.argv[2]||'http://127.0.0.1:8099/';
     await touch('touchEnd',[]);
     assert(await page.evaluate(()=>MusicUniverse.atlas.district.city.avatar.yaw>.1));
     await click('.city-nav');
+    await click('[data-walk=jump]');
     await click('.city-stops [data-to="2"]');
     assert.equal(await active(),2);
     await click('.city-talk');await click('.city-act');await click('.city-journal');

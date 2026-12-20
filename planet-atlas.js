@@ -297,6 +297,7 @@
       const tilt=PlanetRenderer.tilt(this.world.id);
       this.cos=Math.cos(tilt);
       this.sin=Math.sin(tilt);
+      this.walks=window.MusicaStreet?.distances(this.world.id);
       this.coords=[-48,0,48,132,180,228].map((lon,i)=>[rad(lon),rad([3,27,-16,9,-24,19][i]+3*Math.sin(i+this.index))]);
       this.nav.innerHTML='<svg aria-hidden="true" viewBox="0 0 100 100"><path class="route"/><path class="route"/></svg>';
       this.sites.replaceChildren();
@@ -333,6 +334,7 @@
 
     select(i) {
       if(i===this.active) return;
+      const from=this.active;
       this.active=i;
       this.nodes.forEach((node,j)=>{
         for(const el of [node,this.stops[j]]) el.setAttribute('aria-pressed',String(i===j));
@@ -342,6 +344,18 @@
       this.el.style.setProperty('--scene-y',(i%3)*50+'%');
       this.el.classList.toggle('far-side',i>=3);
       this.find('.place-index').textContent='SITE  0'+(i+1)+'  /  '+this.world.branches[i%3].title;
+      if(this.walks){
+        const j=from>=0?from:(i+1)%6;
+        const source=districtFor(this.world.id,j).name;
+        this.find('.place-index').textContent='0'+(i+1)+'　/　'+(from>=0?'從':'至')+source+'　步行 '+this.walks[i][j]+' m';
+        this.nodes.forEach((node,n)=>{
+          const label=districtFor(this.world.id,n).name+(i===n?'':'　步行 '+this.walks[i][n]+' m');
+          node.setAttribute('aria-label','走進'+label);
+          this.stops[n].title=label;
+          const title=node.querySelector('span');
+          if(n===i)delete title.dataset.metres;else title.dataset.metres=this.walks[i][n]+' m';
+        });
+      }
       this.find('#place-title').textContent=site.name;
       this.find('.place-copy p').textContent=site.story;
       this.find('.on-air').textContent=site.roles[0]+site.work[0];

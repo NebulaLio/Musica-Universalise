@@ -83,7 +83,7 @@ export class Kit{
   finish(){
     for(const b of Object.values(this.bins)){
       if(!b.mesh){
-        const m=b.mesh=new T.InstancedMesh(this.geos[b.type],b.type==='contact'?this.contact:b.bright?this.lamp:this.geos[b.type].attributes.color?this.varnish:this.solid,b.count+(this.dynamic?400:0));
+        const m=b.mesh=new T.InstancedMesh(this.geos[b.type],b.type==='spray'?this.spray:b.type==='contact'?this.contact:b.bright?this.lamp:this.geos[b.type].attributes.color?this.varnish:this.solid,b.count+(this.dynamic?400:0));
         m.frustumCulled=false;
         m.castShadow=(!this.dynamic||this.castActors)&&!b.bright&&b.type!=='contact';
         m.receiveShadow=!b.bright;

@@ -84,7 +84,7 @@ function bell(k,r,effects,u,z){
     const band=new T.Mesh(new T.TorusGeometry(v===-.38?.35:v===-.75?.43:.56,.023,6,48),metal);
     band.position.y=v;band.rotation.x=Math.PI/2;node.add(band);
   }
-  node.position.set(r.x+u,r.y+y,r.z+z);k.scene.add(node);
+  const [bx,bz]=r.point(u,z);node.position.set(bx,r.y+y,bz);node.rotation.y=r.yaw;k.scene.add(node);
   k.rod(wood,u-.82,y,z,u+.82,y,z,.14);
   for(const s of [-1,1])k.pole(wood,u+s*.74,y+.23,z,.082,.58);
   effects.push([r.site,(time,pulse)=>{
@@ -94,7 +94,7 @@ function bell(k,r,effects,u,z){
 }
 export function furnish(k,c,r,effects){
   const {fixture:f,h,form,site}=r,w=r.w/2,d=r.d/2,back=-d+.46;
-  const stop=(x,z,width,depth)=>c.block(r.x+x,r.z+z,width,depth);
+  const stop=(x,z,width,depth)=>r.block(x,z,width,depth);
   const is=list=>list.split(' ').includes(f);
   const med=c.id==='medieval',t=c.flower;
   if(med||['garden','palace'].includes(c.style)||is('lilies roses falls')){
@@ -261,6 +261,6 @@ export function furnish(k,c,r,effects){
   if(f==='laser'||f==='wave')for(let j=-5;j<=5;j++)k.rod(j%2?t:ribbon[1],j*.61,h-.45,-d+.44,-j*.65,.236,d-.33,.016,true);
   stop(0,back,w*1.8,.66);
   const lamp=new T.PointLight(med?0xffaa5c:t,0,6.5);
-  lamp.position.set(r.x,r.y+2.64,r.z+1.1);k.scene.add(lamp);
+  const [lx,lz]=r.point(0,1.1);lamp.position.set(lx,r.y+2.64,lz);k.scene.add(lamp);
   effects.push([site,(time,pulse)=>{lamp.intensity=4.3+pulse*(18+3*Math.sin(time*7))}]);
 }

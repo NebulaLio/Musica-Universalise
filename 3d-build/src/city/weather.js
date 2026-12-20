@@ -59,6 +59,10 @@ export function atmosphere(scene,city,renderer){
   const sun=new T.DirectionalLight(0xffdcc0,2.4);
   sun.position.set(48,43,-35);sun.castShadow=true;
   const valley=city.style==='orbit';
+  if(city.terrain){
+    scene.add(sun.target);
+    sun.position.set(62,48,-59);
+  }
   if(valley)sun.position.set(52,25,-42);
   const map=innerWidth<760?1024:2048;
   sun.shadow.mapSize.set(map,map);
@@ -93,6 +97,11 @@ export function atmosphere(scene,city,renderer){
     night+=((weather===1?1:0)-night)*speed;
     mist+=((weather===2?1:0)-mist)*speed;
     sky.position.copy(cam.position);
+    if(city.terrain){
+      const p=cam.position;
+      sun.target.position.set(Math.round(p.x/3)*3,Math.round(p.y/3)*3,Math.round(p.z/3)*3);
+      sun.position.copy(sun.target.position).add(V(62,48,-59));
+    }
     u.clock.value=t;u.night.value=night;u.rain.value=rain;u.mist.value=mist;
     ambient.color.set(0xffebff).lerp(cool,night);
     ambient.intensity=1.55-night*.61;
@@ -100,6 +109,15 @@ export function atmosphere(scene,city,renderer){
     sun.intensity=2.25-1.72*night-1.65*rain-1.18*mist;
     scene.fog.color.copy(pastel).lerp(blue,night).lerp(wet,rain).lerp(fog,mist);
     scene.fog.density=.012+mist*.045+rain*.014;
+    if(city.terrain){
+      scene.fog.density=.0064+mist*.027+rain*.009;
+      sun.intensity*=1.31;
+      if(city.id==='medieval'){
+        scene.fog.density=.0078+mist*.027+rain*.009;
+        ambient.intensity=1.57-.31*night;
+        scene.fog.color.set(0xffc492).lerp(new T.Color(0x635b96),night).lerp(fog,mist);
+      }
+    }
     if(valley){
       bounce.intensity=.59-.44*night-.22*rain-.18*mist;
       sun.intensity*=1.84;

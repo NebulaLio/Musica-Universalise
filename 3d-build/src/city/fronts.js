@@ -118,7 +118,7 @@ export function frontage(k,c,r){
       for(const s of sides){
         for(let i=0;i<12;i++)k.box(shade(wood,.6+i%3*.114),s*(w-.273),.197+i*.331,z,.387,.319,.414);
         k.box(id==='romantic'?0xf2e3ff:wood,s*w*.546,h+.87,z+.087,w*1.18,.197,1.34,0,0,-s*.38);
-        if(id==='romantic'){tree(k,c,3.822*s,0,z+1.26,4.15,true);c.block(r.x+3.822*s,r.z+z+1.26,.482,.48);}
+        if(id==='romantic'){tree(k,c,3.822*s,0,z+1.26,4.15,true);r.block(3.822*s,z+1.26,.482,.48);}
       }
       k.box(wood,0,h+.626,z+.042,.86,.915,.226);
       k.box(lit,0,h+.632,z+.162,.648,.716,.024,0,0,0,true);

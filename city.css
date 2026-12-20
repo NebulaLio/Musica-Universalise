@@ -106,3 +106,23 @@
   .city-ui .city-resume {top:18%}
   .city-status {bottom:40vh}
 }
+
+.city-ui:has(.city-map:not([hidden])) .city-sheet {width:min(32em,94vw);max-height:85svh}
+.city-mode {display:flex;gap:.5em;margin:.8em 0}
+.visit .city-mode button {flex:1;justify-content:center;min-height:2.35em;padding:.27em 0}
+.visit .city-mode [aria-pressed=true] {background:#f4dab1;color:#101427}
+.visit .city-stops button {justify-content:space-between;gap:.3em;padding:.44em .7em}
+.city-stops span {color:#9adfd2;font: .92em var(--mono)}
+.city-stops .lit::after {content:none}
+.city-stops .lit {box-shadow:inset 3px 0 #ffe7ac}
+.visit .city-ui .city-trip {position:absolute;top:15%;left:50%;translate:-50% 0;border-color:#86dacaaa;color:#94ead8;white-space:nowrap}
+.city-trip span {color:#fff6e9}
+.city-map g text {font:5.5px var(--mono)}
+@media(max-width:620px) {
+  .city-ui:has(.city-map:not([hidden])) .city-sheet {font-size:13px;translate:50% -46%;padding:1.25em .92em}
+  .visit .city-stops button {font-size:clamp(10px,3.2vw,13px);padding:.36em .32em}
+  .city-map svg {height:26svh}
+  .visit .city-ui .city-trip {top:22%;max-width:95vw}
+}
+
+.atlas-node span[data-metres]::after {content:attr(data-metres);display:block;color:#d2eee8;font: .82em/1.46 var(--mono);letter-spacing:.055em;text-align:center}

@@ -2,7 +2,8 @@ import {preloadCast} from './players.js';
 import {stoneFinish} from './valley.js';
 import {signals} from './signals.js';
 import * as T from 'three';
-import {plan,sites,clamp} from './plan.js';
+import {network,directions} from './network.js';
+import {plan,clamp} from './plan.js';
 import {Kit,V,lit} from './kit.js';
 import {skyline} from './streets.js';
 import {landmarks} from './landmarks.js';
@@ -41,7 +42,7 @@ class Street {
     camera.rotation.order='YXZ';
     const k=new Kit(scene,c.seed);
     this.sky=atmosphere(scene,c,renderer);
-    stoneFinish(k);
+    stoneFinish(k,c);
     this.sconce=new T.PointLight(0xffae66,0,8,1.6);
     scene.add(this.sconce);
     this.ground=skyline(k,c);
@@ -84,16 +85,66 @@ class Street {
     this.camera.updateProjectionMatrix();
     this.glow.pixels.value=h*scale;
   }
+  cancelWalk(){
+    this.tour=null;
+    this.hud.find('trip').hidden=true;
+  }
+  showPaths(){
+    this.paths=directions(this.city,this.avatar);
+    const {find,ui}=this.hud;
+    this.paths.forEach(({metres},i)=>{
+      find('stops [data-to="'+i+'"] span').textContent=Number.isFinite(metres)?Math.round(metres)+' m':'—';
+    });
+    const quick=!!this.quick;
+    for(const el of ui.querySelectorAll('[data-walk]'))el.setAttribute('aria-pressed',String((el.dataset.walk==='jump')===quick));
+    find('footnote').textContent=quick?'點選地點直接抵達入口':'點選地點沿街步行　·　移動或轉向即可停止';
+    this.previewPath((this.active+1)%6);
+  }
+  previewPath(i){
+    if(!this.paths)return;
+    this.hud.find('line').setAttribute('points',this.paths[i].way.map(p=>p.slice(0,2).join(',')).join(' '));
+  }
+  travel(i){
+    if(this.quick)return this.go(i);
+    const {way,metres}=this.paths[i];
+    if(!Number.isFinite(metres)){
+      this.hud.find('footnote').textContent='請先走到門口或切換至直接抵達';return;
+    }
+    this.hide();
+    this.canvas.focus({preventScroll:true});
+    this.tour={way,i,next:1,metres,left:metres};
+    this.hud.find('trip').hidden=false;
+  }
+  guide(dt){
+    const p=this.avatar,t=this.tour;
+    if(!t)return null;
+    while(t.next<t.way.length&&Math.hypot(t.way[t.next][0]-p.x,t.way[t.next][1]-p.z)<.06)t.next++;
+    const end=t.next===t.way.length;
+    const dest=t.way[t.next]||[p.x,p.z],x=dest[0]-p.x,z=dest[1]-p.z;
+    const yaw=end?-(this.city.rooms[t.i]?.yaw||0):Math.atan2(x,-z);
+    const delta=Math.atan2(Math.sin(yaw-p.yaw),Math.cos(yaw-p.yaw));
+    p.yaw+=clamp(delta,-dt*2.5,dt*2.5);
+    const dist=Math.hypot(x,z);
+    const rise=this.city.height(dest[0],dest[1])-this.city.height(p.x,p.z);
+    p.pitch+=((end?.169:Math.atan2(rise,dist)*.8-.072)-p.pitch)*(1-Math.exp(-5*dt));
+    const text=districtFor(this.city.id,t.i).name;
+    this.hud.find('trip span').textContent=text+'　'+Math.ceil(t.left)+' m';
+    if(end&&Math.abs(delta)<.04){
+      this.cancelWalk();this.message('已抵達　'+text);
+    }
+    if(end||Math.abs(delta)>.54)return [0,0];
+    const rate=1/Math.max(.0001,dist,dt*(this.keys.has('ShiftLeft')||this.keys.has('ShiftRight')?7.45:4.15));
+    return [x*rate,z*rate];
+  }
   land(i){
-    const [x,z]=sites[i],p=this.avatar;
+    const [x,z]=this.city.sites[i],p=this.avatar;
     p.x=x;
     p.yaw=0;
     p.pitch=.183;
     p.z=z+7.1;
     if(this.city.style!=='orbit'){
-      // Approach along the street while retaining a straight line through the door.
-      const angle=(i%2?1:-1)*(.158+.017*this.city.seed);
-      p.yaw=angle;p.x-=Math.tan(angle)*8.47;p.pitch=i===0?.224:.146;
+      p.z=z;p.yaw=-this.city.rooms[i].yaw;
+      p.pitch=i===0?.224:.146;
     }
     if(this.city.style==='orbit'){
       p.pitch=.124;p.z=z+5.92;
@@ -118,6 +169,7 @@ class Street {
     this.canvas.focus({preventScroll:true});
   }
   resetInput(){
+    this.cancelWalk();
     this.keys.clear();
     this.axis.x=this.axis.z=0;
     this.drag=null;this.joy=null;this.target=null;
@@ -163,6 +215,7 @@ class Street {
     find('sheet').hidden=false;
     find('detail').hidden=type!=='talk';
     find('map').hidden=type!=='map';
+    if(type==='map')this.showPaths();
     find('nav').setAttribute('aria-expanded',type==='map');
     if(type==='talk'){
       const s=this.visit.site,i=this.active;
@@ -248,7 +301,12 @@ class Street {
     find('dismiss').onclick=()=>this.back();
     find('talk').onclick=find('tag').onclick=()=>this.panel('talk');
     find('act').onclick=()=>this.perform();
-    for(const button of ui.querySelectorAll('[data-to]'))button.onclick=()=>this.go(+button.dataset.to);
+    find('trip').onclick=()=>this.cancelWalk();
+    for(const el of ui.querySelectorAll('[data-walk]'))el.onclick=()=>{this.quick=el.dataset.walk==='jump';this.showPaths();};
+    for(const button of ui.querySelectorAll('[data-to]')){
+      button.onclick=()=>this.travel(+button.dataset.to);
+      button.onfocus=button.onpointerenter=()=>this.previewPath(+button.dataset.to);
+    }
     for(const button of ui.querySelectorAll('[data-door]'))button.onclick=()=>this.door(+button.dataset.door);
     on(window,'resize',()=>this.resize());
     on(canvas,'webglcontextlost',()=>this.visit.stopCity());
@@ -266,14 +324,15 @@ class Street {
         else if(this.near&&!this.popup)this.panel('talk');
       }
       if(!this.popup && /^(Key[WASD]|Arrow(Up|Left|Right|Down)|Shift(Left|Right))$/.test(e.code)){
-        e.preventDefault();this.keys.add(e.code);this.target=null;
+        e.preventDefault();if(!e.code.startsWith('Shift'))this.cancelWalk();
+        this.keys.add(e.code);this.target=null;
       }
     });
     on(window,'keyup',e=>this.keys.delete(e.code));
     on(canvas,'pointerdown',e=>{
       if(this.popup){this.back();return;}
       if(this.drag||e.button!==0)return;
-      canvas.setPointerCapture(e.pointerId);
+      this.cancelWalk();canvas.setPointerCapture(e.pointerId);
       this.drag={x:e.clientX,y:e.clientY,id:e.pointerId,moved:0};
       this.target=null;
     });
@@ -318,7 +377,7 @@ class Street {
     for(const person of this.crowd.actors){
       if(viewerRoom!==this.city.roomAt(person.x,person.z)&&person!==actor)continue;
       const h=person.pose==='sit'||person.pose==='cello'?.89:1.28;
-      const center=V(person.x,this.city.height(person.x,person.z)+h,person.z);
+      const center=V(person.x+(person.ox||0),this.city.height(person.x,person.z)+h,person.z+(person.oz||0));
       const distance=center.distanceTo(origin);
       if(distance<closest && ray.ray.distanceToPoint(center)<.51){
         closest=distance;picked=person;
@@ -331,7 +390,10 @@ class Street {
       if(picked.route){
         picked.pause=3.9;
         picked.yaw=Math.atan2(origin.x-picked.x,origin.z-picked.z);
-        const next=(this.active+1+picked.i%5)%6;
+        const goal=picked.route.slice(picked.goal).concat(picked.route.slice(0,picked.goal))
+          .map(pt=>this.city.net.nodes.slice(0,6).findIndex(([x,z])=>Math.hypot(x-pt[0],z-pt[1])<1))
+          .find(i=>i>=0&&i!==this.active);
+        const next=goal??(this.active+1+picked.i%5)%6;
         this.message('「我正要去'+districtFor(this.city.id,next).name+'，你可以按地圖找路。」');
       }else{
         this.message(picked.pose==='sit'?'「聽，'+this.visit.site.roles[0]+'正在等人一起演奏。」':'「樂句結束之前，請跟我一起打拍子。」');
@@ -354,6 +416,9 @@ class Street {
     const r=k('KeyD')-k('KeyA')+this.axis.x;
     let x=f*Math.sin(p.yaw)+r*Math.cos(p.yaw);
     let z=-f*Math.cos(p.yaw)+r*Math.sin(p.yaw);
+    if(this.axis.x||this.axis.z)this.cancelWalk();
+    const auto=this.guide(dt);
+    if(auto)[x,z]=auto;
     if(this.target){
       x=this.target.x-p.x;z=this.target.z-p.z;
       if(Math.hypot(x,z)<.18){this.target=null;return;}
@@ -368,7 +433,11 @@ class Street {
       if(this.city.passable(p.x+x*stride,p.z))p.x+=x*stride;
       if(this.city.passable(p.x,p.z+z*stride))p.z+=z*stride;
     }
-    const distance=Math.hypot(p.x-startX,p.z-startZ);
+    const distance=Math.hypot(p.x-startX,p.z-startZ,this.city.height(p.x,p.z)-this.city.height(startX,startZ));
+    if(this.tour){
+      this.tour.left=Math.max(0,this.tour.left-distance);
+      if(distance<.001&&dt>.01){this.cancelWalk();this.message('道路受阻，請重新選擇路線');}
+    }
     if(distance<.0001)this.target=null;
     this.distance+=distance;
     if(this.distance>=this.nextStep){this.sound.foot();this.nextStep=this.distance+.79;}
@@ -383,7 +452,7 @@ class Street {
         }
       }
     }
-    const distances=sites.map(([a,b])=>Math.hypot(p.x-a,p.z-b));
+    const distances=this.city.sites.map(([a,b])=>Math.hypot(p.x-a,p.z-b));
     const room=this.city.roomAt(p.x,p.z);
     const deck=this.city.gallery(p.x,p.z)||this.city.bridge(p.x,p.z);
     const i=room?room.site:deck?1:distances.indexOf(Math.min(...distances));
@@ -438,7 +507,10 @@ class Street {
     const room=c.roomAt(p.x,p.z);
     if(this.sconce){
       const deck=c.gallery(p.x,p.z);
-      if(room)this.sconce.position.set(room.x+.46,room.y+(room.form?3.05:2.63),room.z+(room.form?1.48:.44));
+      if(room){
+        const [x,z]=room.point(.46,room.form?1.48:.44);
+        this.sconce.position.set(x,room.y+(room.form?3.05:2.63),z);
+      }
       else this.sconce.position.set(13.8,6.1,-10);
       this.sconce.intensity=room?(room.form?27:19):deck?9:0;
     }
@@ -450,7 +522,7 @@ class Street {
     cam.rotation.set(p.pitch,-p.yaw,0,'YXZ');
     cam.updateMatrixWorld();
     const weather=this.sky.update(dt,t,cam,this.weather,reduced,!!room);
-    this.glow.power.value=.69+weather.night*.42+.38*this.pulse;
+    this.glow.power.value=(.69+weather.night*.42+.38*this.pulse)*(c.id==='medieval'?.79:1);
     this.ground.roughness=.77-.61*weather.rain;
     this.ground.color.setScalar(1-weather.rain*.35);
     for(const u of c.pools){
@@ -488,4 +560,5 @@ class Street {
   }
 }
 Street.preload=preloadCast;
+Street.distances=id=>network(id).paths.slice(0,6).map(row=>row.slice(0,6).map(p=>Math.round(p.length)));
 window.MusicaStreet=Street;
