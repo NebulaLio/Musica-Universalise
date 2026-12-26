@@ -24,14 +24,12 @@ const book={
 };
 const outdoor='pergola market fountain dock bridge tent roof court pier jungle dune stands arena rig'.split(' ');
 const tall='abbey belfry cathedral tower opera basilica throne glass palace vault plant arena citadel'.split(' ');
-const instruments=new Set('lute electric guitar bass organ bow drum decks harp flute trumpet sax piano synth chant sing voice'.split(' '));
 export function buildings(id,sites){
   return book[id].split(' ').map((slot,i)=>{
     const [form,fixture,job,partner]=slot.split(':');
-    const voice=fixture==='bells'?'rope':instruments.has(job)?job:partner;
     const [x,z]=sites[i],open=outdoor.includes(form);
     const w=8+(open?.4:i%3*.26),d=open?5.9:6.6+(i%2)*.52;
-    return {x,z:z-1.39,w,d,h:tall.includes(form)?5.84:open?3.6:4.1+(i%3)*.31,site:i,form,fixture,job,partner,voice,open,
+    return {x,z:z-1.39,w,d,h:tall.includes(form)?5.84:open?3.6:4.1+(i%3)*.31,site:i,form,fixture,job,partner,open,
       title:districtFor(id,i).name,gate:open?2.96:form==='abbey'||form==='cathedral'?1.95:1.49};
   });
 }

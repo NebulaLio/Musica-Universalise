@@ -27,25 +27,25 @@ function icon(id){
 }
 const pad=n=>String(n).padStart(2,'0');
 
-export function hud(host,c){
+export function hud(visit,c){
   const sites=c.sites;
   const ui=document.createElement('div');
   ui.className='city-ui';
   ui.innerHTML=`
     <div class="city-bar">
-      <a class="city-back" aria-label="返回聆聽" href="index.html#${c.id}">${icon('back')}<span>返回聆聽</span></a>
-      <div class="city-heading"><small>${host.name}　/　${c.name}</small><div></div>
+      <button class="city-back" aria-label="返回行星">${icon('back')}<span>返回行星</span></button>
+      <div class="city-heading"><small>${visit.atlas.world.name}　/　${c.name}</small><div></div>
         ${c.id==='medieval'?'<button class="city-score" hidden></button>':''}
       </div>
       <div class="city-tools">
         <button class="city-weather" title="切換天氣" aria-label="切換天氣">${icon('sun')}<b></b></button>
-        <button class="city-music" aria-pressed="false">${icon('notes')}<span>開啟聲音</span></button>
-        <button class="city-journal" aria-label="聆聽手記" aria-expanded="false">${icon('book')}<span>聆聽手記</span></button>
+        <button class="city-music" aria-label="城市配樂" aria-pressed="false">${icon('notes')}<span>開啟聲音</span></button>
+        <button class="city-journal" aria-label="地點手記">${icon('book')}<span>手記</span></button>
         <button class="city-nav" aria-label="城市地圖" aria-expanded="false">${icon('map')}<span>地圖</span></button>
       </div>
     </div>
     <div class="city-dock">
-      <button class="city-parts"><span>合奏進度</span><span class="city-dots"></span><small></small></button>
+      <div class="city-parts"><span>城市合奏</span><div></div><small></small></div>
       <div class="city-guide"><span>W A S D　行走　 ·　拖曳環視　 ·　M　地圖</span><span>左手移動　 ·　右手環視</span></div>
     </div>
     <div class="city-stick"><i></i></div>
@@ -53,19 +53,8 @@ export function hud(host,c){
     <div class="city-interact"><button class="city-talk"></button></div>
     <button class="city-trip" hidden><span></span>　停止 ×</button>
     <div class="city-status" role="status"></div>
-    <div class="city-sheet" role="region" hidden>
+    <div class="city-sheet" hidden>
       <button class="city-dismiss" aria-label="收起">×</button>
-      <section class="city-notes" hidden>
-        <small>聆聽手記</small>
-        <h2></h2>
-        <p class="city-prompt"></p>
-        <div class="city-now"></div>
-        <canvas class="city-spectrum" aria-label="正在播放的聲音頻譜" width="640" height="96"></canvas>
-        <button class="city-listen"></button>
-        <button class="city-solo" aria-pressed="false"></button>
-        <p class="city-instructions"></p>
-        <button class="city-neighbour"></button>
-      </section>
       <div class="city-detail">
         <small></small><strong></strong><div></div>
         <button class="city-act"></button>
@@ -78,19 +67,18 @@ export function hud(host,c){
         ${c.doors.length?'<div class="city-doors">'+c.doors.map((r,i)=>'<button data-door="'+i+'">'+r.name+' ↗</button>').join('')+'</div>':''}
         <div class="city-footnote">點選地點前往　 ·　◆ 已加入合奏</div>
       </div>
-    </div>`;
-  host.el.append(ui);
+    </div>
+    <button class="city-resume">←　繼續漫步</button>`;
+  visit.el.append(ui);
   const find=s=>ui.querySelector('.city-'+s);
   const dots=sites.map((_,i)=>{
     const el=document.createElement('i');
     el.title=districtFor(c.id,i).name;
-    find('dots').append(el);
+    find('parts div').append(el);
     return el;
   });
   function updateParts(heard){
     find('parts small').textContent=heard.size+' / 6';
-    find('parts span').textContent=heard.size===6?'聽六部合奏':'合奏進度';
-    find('parts').title=heard.size===6?'播放六部合奏':'查看地圖，與六地的居民合奏';
     dots.forEach((n,i)=>{
       n.classList.toggle('lit',heard.has(i));
       find('stops [data-to="'+i+'"]').classList.toggle('lit',heard.has(i));
@@ -99,7 +87,6 @@ export function hud(host,c){
   function heading(i){
     const site=districtFor(c.id,i);
     find('heading div').textContent=site.name;
-    host.onSite(i);
     find('tag').textContent=site.roles[0];
     find('talk').innerHTML='<kbd>E</kbd> 與'+site.roles[0]+'交談';
     ui.querySelectorAll('[data-to]').forEach(el=>el.classList.toggle('here',+el.dataset.to===i));

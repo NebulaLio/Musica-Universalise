@@ -1,4 +1,4 @@
-// The three public stops in each walk. Their partners are defined in districts.js.
+// Fictional atlas. Rows match the worlds in each universe, columns their branches.
 window.MusicaPlaces = {
   medieval: [
     ['霧冠修道院','山下還在沉睡。第一道晨光落上羊皮紙，唱經席上的人用同一條旋律喚醒雲海。'],

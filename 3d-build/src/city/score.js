@@ -1,5 +1,5 @@
-// The road theme is followed by the six entrance courts in map order.
-export const titles=[
+// The road theme is followed by the six entrance courts, in atlas order.
+const titles=[
   'Stone and Valley','Hillside Chants','Echoes Across Stone','Night Over the Citadel',
   'Scriptorium Call','Valle Doria','Mountain Chimes'
 ];
@@ -104,10 +104,9 @@ export class ValleyScore{
   }
   update(){
     if(!this.on)return;
-    const id=this.isolated?-1:this.mode===0?this.zone:this.mode===1?0:-1;
+    const id=this.mode===0?this.zone:this.mode===1?0:-1;
     const failed=this.failed.has(id);
-    const label=this.isolated?'現場聲部':failed?'暫用城市合奏':modes[this.mode]+(id>=0?' · '+titles[id]:'');
-    this.button.hidden=!!this.isolated;
+    const label=failed?'暫用城市合奏':modes[this.mode]+(id>=0?' · '+titles[id]:'');
     if(this.button.textContent!==label){
       this.button.textContent=label;
       this.button.title='切換至'+modes[(this.mode+1)%modes.length];

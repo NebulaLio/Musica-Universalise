@@ -1,37 +1,36 @@
-# Third-party notices and recording credits
+# Third-party notices
 
-## Music
+This project bundles the following open-source library for the real-time 3D experience:
 
-The project owner supplied the seven recordings in [audio/medieval](audio/medieval) for streaming and download in Musica Universalis. See the [track list](README.md#暮鐘山城). These are contemporary soundtracks for an imagined setting. The software licenses below do not cover the recordings.
+## Three.js
 
-The A/B listening demonstrations use synthesized exercises. The suggested works in `guide.js` are listening references only.
+- Version: 0.187.0
+- License: MIT
+- Copyright © 2010–2025 three.js authors
+- https://threejs.org
+
+The bundled file `nexus.bundle.js` contains Three.js and selected post-processing modules from its examples folder.
 
 ## Microsoft Rocketbox
 
-[Eight adapted avatars](assets/cast/README.md) use Microsoft Rocketbox textures, skeletons and walking animations. Copyright © 2020 Microsoft. Distributed under the [MIT license](assets/cast/LICENSE.md).
+[Eight adapted adult avatars](assets/cast/README.md) include Microsoft Rocketbox textures, skeletons and neutral walks. Copyright © 2020 Microsoft. Distributed under the [MIT license](assets/cast/LICENSE.md). The city bundle uses Three.js, GLTFLoader and SkeletonUtils.
 
-## Three.js 0.187.0
+## Recordings
 
-`city.bundle.js` contains [Three.js](https://threejs.org) and selected example modules, including GLTFLoader and SkeletonUtils.
+Some planet rooms stream a real performance of the work they describe. Every one
+of those recordings is public domain or openly licensed, is credited in the
+player itself, and is listed with performer, licence, source page and file size in
+[`audio/CREDITS.md`](audio/CREDITS.md).
 
-The MIT License
+- Recordings are streamed from Wikimedia Commons and the Internet Archive; nothing
+  is bundled with this repository, and no commercial recording is used.
+- Where no free recording of a work exists (most 20th-century popular music), the
+  player says so and performs a **live procedural sketch** instead — a short
+  generative piece in the style of the era, synthesised in the browser with the
+  Web Audio API. It is labelled `即時生成` in the interface, never presented as the
+  original recording.
+- The machine-readable catalogue lives in `audio/manifest.json`; `audio/manifest.js`
+  is generated from it by `node _tools/build-manifest.js`.
 
-Copyright © 2010-2026 three.js authors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
+The music metadata, artwork, interface, shaders, procedural geometry, and
+interaction design in this project are original to this prototype.

@@ -41,7 +41,8 @@
   const midi = key => 440*2**((key-69)/12);
   let context, master, voices, timeout, origin, step, beat, key, playing=false;
   const enabled = names.map(()=>true);
-  // Each piece has its own harmony, pulse and editable melody.
+  // The studio keeps an independent score for each stage. Visits default to
+  // the original arrangement unless the studio explicitly switches pieces.
   const scores=[
     {melody,harmony,rhythm:[0,3,4,7],piano:[1,0,2,3,0,2,1,0]},
     {
@@ -106,15 +107,12 @@
   }
   function init() {
     if (context) return;
-    context=new AudioContext();
-    master=mixer(context);
-  }
-  function mixer(ac) {
+    const ac = context = new AudioContext();
     const limit = ac.createDynamicsCompressor();
     limit.threshold.value=-17;
     limit.ratio.value=3;
     limit.connect(ac.destination);
-    const master=ac.createGain();
+    master=ac.createGain();
     master.connect(limit);
     const delay=ac.createDelay();
     const echo=ac.createGain();
@@ -123,32 +121,17 @@
     master.connect(delay).connect(echo).connect(master);
     // Short stereo impulse, damped exponentially.
     const impulse=ac.createBuffer(2,Math.floor(ac.sampleRate*2.7),ac.sampleRate);
-    let seed=105813;
     for(let i=0;i<2;i++) {
       const data=impulse.getChannelData(i);
-      for(let j=0;j<data.length;j++){
-        seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-        data[j]=(seed/2147483648-1)*Math.exp(-j*5/data.length);
-      }
+      for(let j=0;j<data.length;j++) data[j]=(Math.random()*2-1)*Math.exp(-j*5/data.length);
     }
     const room=ac.createConvolver(), wet=ac.createGain();
     room.buffer=impulse;
     wet.gain.value=.27;
     master.connect(room).connect(wet).connect(limit);
-    return master;
-  }
-  function channels(output){
-    const ac=output.context;
-    return names.map((_,i)=>{
-      const gain=ac.createGain(),pan=ac.createStereoPanner();
-      gain.gain.value=enabled[i]?levels[i]/.8:0;
-      pan.pan.value=[.18,-.28,.24,-.08,0][i];
-      gain.connect(pan).connect(output);
-      return gain;
-    });
   }
   function voice(lane, pitch, start, duration, strength=1,output=voices[lane]) {
-    const ac=output.context;
+    const ac=context;
     const level=[.083,.055,.034,.072,.064][lane]*strength;
     const envelope=ac.createGain();
     const attack=[.006,.012,.54,.17,.005][lane];
@@ -179,30 +162,28 @@
       oscillator.stop(off+.03);
     }
   }
-  function scheduleNote(n,t,outputs,beat,key) {
+  function scheduleNote(n,t) {
     const bar=Math.floor(n/8)%16, pos=n%8;
     const [bass,,,c]=piece.harmony[bar];
-    function emit(lane,pitch,delay,duration,accent=1){
-      if(pitch)voice(lane,pitch+key,t+delay,duration,amplitude(lane,bar)*accent,outputs[lane]);
-    }
+    const levels=velocity.map((_,lane)=>amplitude(lane,bar));
     const note=noteAt(0,n);
-    emit(0,note,0,beat*.55);
+    if (note) voice(0,note+key,t,beat*.55,levels[0]);
     const piano=noteAt(1,n);
-    emit(1,piano,.013,beat*.66,pos%2?.76:1);
+    if (piano) voice(1,piano+key,t+.013,beat*.66,levels[1]*(pos%2?.76:1));
     if (!pos) {
-      emit(2,noteAt(2,n),0,beat*7.7);
-      emit(2,c,.05,beat*7.7);
-      emit(3,bass,0,beat*6);
+      voice(2,noteAt(2,n)+key,t,beat*7.7,levels[2]);
+      voice(2,c+key,t+.05,beat*7.7,levels[2]);
+      voice(3,bass+key,t,beat*6,levels[3]);
     }
     if (noteAt(4,n)) {
-      emit(4,pos===0?47:pos===4?57:88,0,.08,pos%2?.21:1);
+      voice(4,pos===0?47:pos===4?57:88,t,.08,levels[4]*(pos%2?.21:1));
     }
   }
   function plan() {
     if (!playing) return;
     step=Math.max(step,Math.ceil((context.currentTime-origin)/beat));
     while (origin+step*beat < context.currentTime+.22) {
-      scheduleNote(mapped(step),origin+step*beat,voices,beat,key);
+      scheduleNote(mapped(step),origin+step*beat);
       step++;
     }
     timeout=setTimeout(plan,55);
@@ -223,7 +204,13 @@
     beat=30/bpm;
     step=firstStep=bar*8;
     origin=context.currentTime+.055-step*beat;
-    voices=channels(master);
+    voices=names.map((_,i)=>{
+      const gain=context.createGain(), pan=context.createStereoPanner();
+      gain.gain.value=enabled[i]?levels[i]/.8:0;
+      pan.pan.value=[.18,-.28,.24,-.08,0][i];
+      gain.connect(pan).connect(master);
+      return gain;
+    });
     playing=true;
     plan();
   }
@@ -289,35 +276,7 @@
     });
     return new Uint8Array([...text('MThd'),0,0,0,6,0,1,...bytes(tracks.length,2),1,224,...tracks.flat()]);
   }
-  // Schedule the complete mix synchronously before rendering off the playback
-  // clock. Subsequent edits, loop state and track changes cannot alter the file.
-  async function wavFile(bpm){
-    const rate=44100,unit=30/bpm,frames=Math.ceil((128*unit+2.5)*rate);
-    const ac=new OfflineAudioContext(2,frames,rate);
-    const outputs=channels(mixer(ac));
-    for(let tick=0;tick<128;tick++)scheduleNote(tick,tick*unit,outputs,unit,0);
-    const sound=await ac.startRendering();
-    const left=sound.getChannelData(0),right=sound.getChannelData(1);
-    const pcm=new ArrayBuffer(44+frames*4),v=new DataView(pcm);
-    function id(offset,text){
-      for(let i=0;i<text.length;i++)v.setUint8(offset+i,text.charCodeAt(i));
-    }
-    id(0,'RIFF'); v.setUint32(4,pcm.byteLength-8,true);
-    id(8,'WAVEfmt '); v.setUint32(16,16,true);
-    v.setUint16(20,1,true); v.setUint16(22,2,true);
-    v.setUint32(24,rate,true); v.setUint32(28,rate*4,true);
-    v.setUint16(32,4,true); v.setUint16(34,16,true);
-    id(36,'data'); v.setUint32(40,frames*4,true);
-    let peak=1;
-    for(let i=0;i<frames;i++)peak=Math.max(peak,Math.abs(left[i]),Math.abs(right[i]));
-    for(let i=0;i<frames;i++){
-      const factor=32767/peak*Math.min(1,(frames-i-1)/(.25*rate));
-      v.setInt16(44+i*4,Math.round(left[i]*factor),true);
-      v.setInt16(46+i*4,Math.round(right[i]*factor),true);
-    }
-    return new Blob([pcm],{type:'audio/wav'});
-  }
-  window.Tides={names,enabled,play,stop,toggle,noteAt,signal,midiFile,wavFile,
+  window.Tides={names,enabled,play,stop,toggle,noteAt,signal,midiFile,
     levels,volume,arrange,editNote,
     get melody(){return lead.slice();},
     set loopBar(bar){loop=bar;},

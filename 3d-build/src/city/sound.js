@@ -61,7 +61,7 @@ export class CitySound{
     try{
       if(on)await ac.resume();else await ac.suspend();
     }catch(error){
-      // Leaving the walk cancels pending audio commands.
+      // Leaving during a journal transition cancels pending audio commands.
       if(this.ac===ac||error.name!=='InvalidStateError')throw error;
     }
   }
@@ -137,7 +137,8 @@ export class CitySound{
   }
   concert(i,n,root,at){
     const out=this.lanes[i].gain,room=this.city.rooms[i],beat=this.beat;
-    const role=room.voice;
+    const melodic=['lute','electric','guitar','bass','organ','bow','drum','decks','harp','flute','trumpet','sax','piano','synth','chant','rope','sing','voice'];
+    const role=melodic.includes(room.job)?room.job:room.partner;
     const med=this.city.id==='medieval';
     const pitch=med?50+[0,2,3,5,7,5,3,2][(n>>2)%8]:root+noteAt(n/2);
     if(role==='rope'){
@@ -175,19 +176,12 @@ export class CitySound{
       this.score.update();
     }
     const hall=room?.side;
-    const isolated=this.focus!=null;
-    this.roomBus.gain.setTargetAtTime(hall&&!isolated?1:0,now,.115);
-    this.wind.gain.setTargetAtTime(isolated?0:(.043+.133*wet)*(room ? .14 : 1),now,isolated?.1:.55);
+    this.roomBus.gain.setTargetAtTime(hall?1:0,now,.115);
+    this.wind.gain.setTargetAtTime((.043+.133*wet)*(room ? .14 : 1),now,.55);
     this.low.frequency.setTargetAtTime(230+wet*1370,now,.55);
     const sites=this.city.sites;
     const atDesk=Math.hypot(p.x-sites[3][0],p.z-sites[3][1])<10;
     this.lanes.forEach(({gain,pan},i)=>{
-      if(isolated){
-        const full=this.focus===-1;
-        gain.gain.setTargetAtTime(full?.59:this.focus===i?1:0,now,.12);
-        pan.pan.setTargetAtTime(full?(i-2.5)*.18:0,now,.12);
-        return;
-      }
       const r=this.city.rooms[i],source=r?.form?r.point(-.96,.74):sites[i];
       const dx=source[0]-p.x,dz=source[1]-p.z;
       const dist=Math.hypot(dx,dz,r?.form?r.y-this.city.height(p.x,p.z):0);

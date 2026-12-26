@@ -1,0 +1,511 @@
+/* ============================================================
+   MUSICA UNIVERSALIS · COSMOS AUDIO
+   The sound cabin that replaces the old inline player, plus the
+   room-level glow that pulses with the music.
+   ============================================================ */
+
+.world {
+  --cosmos-level: 0;
+  --cosmos-bass: 0;
+  --cosmos-glow: 0.16;
+}
+
+/* Room ambience: two slow conic sweeps behind the world shell.
+   Purely CSS, driven by --cosmos-level / --cosmos-bass. */
+.world.has-cabin::before,
+.world.has-cabin::after {
+  content: "";
+  position: fixed;
+  z-index: 0;
+  inset: -20%;
+  pointer-events: none;
+  opacity: calc(0.24 + var(--cosmos-glow) * 0.55);
+  transition: opacity 0.5s ease;
+}
+
+.world.has-cabin::before {
+  background:
+    radial-gradient(circle at 22% 28%, color-mix(in srgb, var(--branch-color) 32%, transparent), transparent 46%),
+    radial-gradient(circle at 78% 68%, color-mix(in srgb, var(--w-accent) 22%, transparent), transparent 52%);
+  filter: blur(46px) saturate(1.2);
+  transform: scale(calc(1 + var(--cosmos-bass) * 0.03));
+  animation: cabin-drift 26s ease-in-out infinite alternate;
+}
+
+.world.has-cabin::after {
+  background:
+    conic-gradient(from 210deg at 50% 50%,
+      transparent 0deg,
+      color-mix(in srgb, var(--branch-color) 12%, transparent) 70deg,
+      transparent 150deg,
+      color-mix(in srgb, var(--w-accent) 10%, transparent) 240deg,
+      transparent 340deg);
+  filter: blur(60px);
+  opacity: calc(0.1 + var(--cosmos-level) * 0.5);
+  animation: cabin-spin 42s linear infinite;
+}
+
+@keyframes cabin-drift {
+  from { transform: translate3d(-1.5%, -1%, 0) scale(1); }
+  to { transform: translate3d(2%, 1.5%, 0) scale(1.06); }
+}
+
+@keyframes cabin-spin {
+  from { transform: rotate(0deg) scale(1.1); }
+  to { transform: rotate(360deg) scale(1.1); }
+}
+
+/* ------------------------------------------------------------
+   Cabin
+   ---------------------------------------------------------- */
+
+.cabin {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  padding: 14px 14px 12px;
+  border: 1px solid var(--w-line);
+  border-radius: 16px;
+  background:
+    linear-gradient(170deg, color-mix(in srgb, var(--cabin-accent, #e8c79e) 9%, transparent), transparent 58%),
+    rgba(255, 255, 255, 0.028);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--cabin-accent, #e8c79e) 8%, transparent) inset,
+    0 24px 60px -40px color-mix(in srgb, var(--cabin-accent, #e8c79e) 70%, transparent);
+  transition: border-color 0.4s ease, box-shadow 0.4s ease;
+  overflow: hidden;
+}
+
+.cabin::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--cabin-accent, #e8c79e) 12%, transparent), transparent 60%);
+  opacity: calc(0.3 + var(--cosmos-level) * 0.7);
+  transition: opacity 0.4s ease;
+}
+
+.cabin__stage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  max-height: 172px;
+  min-height: 124px;
+  border-radius: 12px;
+  background:
+    radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--cabin-accent, #e8c79e) 12%, transparent), transparent 68%),
+    rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.cabin__viz {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.cabin__badge,
+.cabin__status {
+  position: absolute;
+  top: 10px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font: 600 9px/1.5 var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  border: 1px solid var(--w-line);
+  background: rgba(6, 7, 14, 0.5);
+  color: rgba(236, 242, 240, 0.72);
+  backdrop-filter: blur(6px);
+}
+
+.cabin__badge {
+  left: 10px;
+}
+
+.cabin__badge.is-real {
+  color: #0a0d12;
+  background: color-mix(in srgb, var(--cabin-accent, #e8c79e) 88%, white);
+  border-color: transparent;
+}
+
+.cabin__badge.is-real::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #0a0d12;
+  animation: cabin-live 1.8s ease-in-out infinite;
+}
+
+.cabin__badge.is-synth {
+  color: color-mix(in srgb, var(--cabin-accent, #e8c79e) 82%, white);
+}
+
+@keyframes cabin-live {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.8); }
+}
+
+.cabin__status {
+  right: 10px;
+  letter-spacing: 0.2em;
+}
+
+.cabin.is-playing .cabin__status {
+  color: color-mix(in srgb, var(--cabin-accent, #e8c79e) 90%, white);
+}
+
+.cabin__meta {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.cabin__title {
+  margin: 0;
+  font: 500 15px/1.32 var(--font-serif, "Noto Serif TC", serif);
+  letter-spacing: 0.01em;
+  color: var(--w-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cabin__sub {
+  margin: 0;
+  font: 400 11px/1.5 var(--font-mono, ui-monospace, monospace);
+  letter-spacing: 0.06em;
+  color: var(--w-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cabin__scrub {
+  position: relative;
+  height: 20px;
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+}
+
+.cabin__scrub-rail {
+  position: absolute;
+  inset: 9px 0 auto;
+  height: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--w-ink) 16%, transparent);
+  overflow: hidden;
+}
+
+.cabin__scrub-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  transform: scaleX(0);
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--cabin-accent, #e8c79e) 70%, transparent),
+    var(--cabin-accent, #e8c79e));
+  box-shadow: 0 0 12px color-mix(in srgb, var(--cabin-accent, #e8c79e) 60%, transparent);
+}
+
+.cabin__scrub-knob {
+  position: absolute;
+  top: 5px;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: var(--cabin-accent, #e8c79e);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cabin-accent, #e8c79e) 22%, transparent);
+  transition: transform 0.18s ease;
+}
+
+.cabin__scrub:focus-visible .cabin__scrub-knob {
+  transform: scale(1.35);
+}
+
+.cabin__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cabin__play {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--cabin-accent, #e8c79e);
+  color: #090a10;
+  box-shadow: 0 0 30px -6px color-mix(in srgb, var(--cabin-accent, #e8c79e) 70%, transparent);
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease;
+}
+
+.cabin__play:hover {
+  transform: scale(1.06);
+  box-shadow: 0 0 40px -4px color-mix(in srgb, var(--cabin-accent, #e8c79e) 90%, transparent);
+}
+
+.cabin__play:active {
+  transform: scale(0.96);
+}
+
+.cabin__icon {
+  position: relative;
+  display: block;
+  width: 12px;
+  height: 13px;
+}
+
+.cabin__icon i {
+  position: absolute;
+  top: 0;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 6.5px 0 6.5px 11px;
+  border-color: transparent transparent transparent currentColor;
+  left: 1px;
+}
+
+.cabin__icon i + i {
+  display: none;
+}
+
+.cabin__icon--pause i {
+  top: 1px;
+  left: 0;
+  width: 3.5px;
+  height: 11px;
+  border: 0;
+  background: currentColor;
+}
+
+.cabin__icon--pause i + i {
+  display: block;
+  left: 7px;
+}
+
+.cabin__times {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font: 400 10.5px/1 var(--font-mono, ui-monospace, monospace);
+  letter-spacing: 0.06em;
+  color: var(--w-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.cabin__times b {
+  font-weight: 500;
+  color: var(--w-muted);
+}
+
+.cabin__times i {
+  font-style: normal;
+  opacity: 0.4;
+}
+
+.cabin__ghost {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  color: var(--w-faint);
+  font-size: 12px;
+  line-height: 1;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+
+.cabin__ghost:hover {
+  color: var(--w-ink);
+  background: color-mix(in srgb, var(--w-ink) 8%, transparent);
+}
+
+.cabin__ghost[aria-pressed="true"] {
+  color: var(--cabin-accent, #e8c79e);
+}
+
+.cabin__ghost.is-off {
+  opacity: 0.38;
+}
+
+.cabin__vol {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.cabin__vol-range {
+  width: 62px;
+  height: 16px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.cabin__vol-range::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--w-ink) 20%, transparent);
+}
+
+.cabin__vol-range::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 9px;
+  height: 9px;
+  margin-top: -3.5px;
+  border-radius: 50%;
+  background: var(--cabin-accent, #e8c79e);
+}
+
+.cabin__vol-range::-moz-range-track {
+  height: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--w-ink) 20%, transparent);
+}
+
+.cabin__vol-range::-moz-range-thumb {
+  width: 9px;
+  height: 9px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--cabin-accent, #e8c79e);
+}
+
+.cabin__foot {
+  margin: 0;
+  font: 400 9.5px/1.55 var(--font-mono, ui-monospace, monospace);
+  letter-spacing: 0.07em;
+  color: var(--w-faint);
+  opacity: 0.9;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cabin__foot b {
+  font-weight: 500;
+  color: var(--w-muted);
+}
+
+/* The old equaliser bars are retired where the cabin lives. */
+.cabin .w-eq,
+.cabin ~ .w-eq {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .cabin__stage {
+    aspect-ratio: 16 / 9;
+    min-height: 120px;
+  }
+
+  .cabin__play {
+    width: 38px;
+    height: 38px;
+  }
+
+  .cabin__vol-range {
+    width: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .world.has-cabin::before,
+  .world.has-cabin::after,
+  .cabin__badge.is-real::before {
+    animation: none;
+  }
+}
+
+/* ============================================================
+   Planet room polish
+   ============================================================ */
+
+/* A live spectral ribbon under the room header. */
+.world-shell::before {
+  content: "";
+  position: sticky;
+  top: 0;
+  z-index: 41;
+  display: block;
+  height: 1px;
+  margin-bottom: -1px;
+  background: linear-gradient(90deg,
+    transparent,
+    color-mix(in srgb, var(--branch-color, #e8c79e) 70%, transparent) 18%,
+    color-mix(in srgb, var(--w-accent, #e8c79e) 90%, transparent) 50%,
+    color-mix(in srgb, var(--branch-color, #e8c79e) 70%, transparent) 82%,
+    transparent);
+  opacity: calc(0.28 + var(--cosmos-level) * 0.72);
+  transform: scaleY(calc(1 + var(--cosmos-bass) * 2));
+  transform-origin: center;
+  transition: opacity 0.18s linear;
+  pointer-events: none;
+}
+
+/* The room's editorial column breathes with the level too. */
+.world.is-open .w-title__name {
+  text-shadow: 0 0 calc(14px + var(--cosmos-level) * 40px) color-mix(in srgb, var(--branch-color, #e8c79e) 42%, transparent);
+  transition: text-shadow 0.2s linear;
+}
+
+/* Branch buttons get a live indicator while their track is the one playing. */
+.w-branch {
+  position: relative;
+  overflow: hidden;
+}
+
+.w-branch::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--branch-color, #e8c79e), transparent);
+  opacity: 0;
+  transform: translateY(1px);
+  transition: opacity 0.35s ease;
+}
+
+.w-branch.is-active::after {
+  opacity: 0.55;
+}
+
+/* Entrance for the cabin so it feels like part of the room. */
+.world.is-open .cabin {
+  animation: cabin-in 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both;
+}
+
+@keyframes cabin-in {
+  from { opacity: 0; transform: translateY(18px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .world.is-open .cabin {
+    animation: none;
+  }
+}

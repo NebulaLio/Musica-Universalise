@@ -26,20 +26,12 @@ function plaque(k,r){
 function decoration(k,r){
   const x=r.w/2,z=r.d/2,i=r.site;
   const tint=[0x832d52,0x403051,0x49346e,0x485566,0x2d5753,0x6b3332][i];
-  // Each rehearsal room has a different pair of harmonic traces.
-  const map=paint(768,384,(ctx,w,h)=>{
-    ctx.fillStyle='#092225';ctx.fillRect(0,0,w,h);
-    for(let channel=0;channel<2;channel++){
-      ctx.strokeStyle=channel?'#ebc585':'#88e0cb';
-      ctx.lineWidth=3;ctx.beginPath();
-      for(let n=0;n<=600;n++){
-        const x=n/600;
-        const y=Math.sin(TAU*(i+2+channel)*x)*Math.sin(Math.PI*x);
-        ctx.lineTo(24+x*(w-48),h*(.5+.35*y));
-      }
-      ctx.stroke();
-    }
-  });
+  // Rehang the original triptychs as framed works. Each room uses the
+  // corresponding panel, with the night series in the production rooms.
+  const map=new T.TextureLoader().load('assets/districts/contemporary'+(i>=3?'-night':'')+'.webp');
+  map.colorSpace=T.SRGBColorSpace;
+  map.repeat.set(.996,.33);map.offset.set(.002,(2-i%3)/3+.0015);
+  map.anisotropy=4;
   function picture(w,h,u,v,b,yaw=0){
     k.at(u,v,b,yaw,()=>{
       const mural=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}));

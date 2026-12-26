@@ -3,24 +3,17 @@
   const all=s=>[...document.querySelectorAll(s)];
   const pad=n=>String(n).padStart(2,'0');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const colors=['#88e0cb','#ebc585','#8fbde4','#d3ace2','#ed957b'];
-  const listening=[
-    '鋼片琴的高音很快亮起，再慢慢消散。試著哼出第一句。',
-    '柔音鋼琴把和弦拆開彈奏。聽聽它在哪幾拍留白。',
-    '弦樂從輕到重拉出兩個長音。聽聽下一小節換了哪個音。',
-    '大提琴在每小節的第一拍進入。跟著低音的高低起伏走一遍。',
-    '試著邊聽邊拍四下。留意整拍之間較輕的鼓點。'
-  ];
+  const colors=['#95e7d0','#eecd92','#9bc0ff','#c49ae9','#f69889'];
   const pieces=[
-    ['潮汐之間','BETWEEN TIDES','從第 5 小節開始，鼓點加入。試著關掉它，再聽一次。',76,'#88e0cb','Between-Tides'],
-    ['月落花影','MOON GARDEN','按下鋼片琴旁的 S 獨奏，聽三個音怎麼慢慢往下走。',64,'#d6b7ee','Moon-Garden'],
-    ['破曉協奏曲','DAYBREAK','先聽大提琴的低音，再把弦樂加回來。和聲有什麼變化？',96,'#ebc585','Daybreak']
+    ['潮汐之間','BETWEEN TIDES','鋼片琴隨著潮聲，替遠方的燈塔報時。',76,'#98e6ce','Between-Tides'],
+    ['月落花影','MOON GARDEN','山谷沉入夜色，花瓣落在琴鍵的休止符上。',64,'#dfc0ff','Moon-Garden'],
+    ['破曉協奏曲','DAYBREAK','第一束陽光穿過星盤，弦樂接住了晨光。',96,'#ffcc97','Daybreak']
   ];
   const bpm=find('#bpm'),start=find('#start'),score=find('#notes');
   const cache=new Map(),history=[];
   const pitches=[81,79,77,76,74,72,71,69,67,65,64,62,60];
   const pitchNames=['A5','G5','F5','E5','D5','C5','B4','A4','G4','F4','E4','D4','C4'];
-  let scene=0,position=0,looping=false,editing=false,solo=-1,dirty=false,exporting=false;
+  let scene=0,position=0,looping=false,editing=false,solo=-1,dirty=false;
   let muted=Tides.names.map(()=>false);
   let lastBar=-1,lastTick=-1,lastDraw=0,toastTimer,playing=false;
   function notify(text){
@@ -44,9 +37,11 @@
     scene=id;
     const track=pieces[id], state=data||cache.get(id);
     dirty=!!state?.dirty;
-    const [name,en,,tempo,theme]=track;
+    const [name,en,story,tempo,theme]=track;
     document.body.style.setProperty('--accent',theme);
+    all('.scene').forEach((el,i)=>el.classList.toggle('current',i===id));
     all('.venues button').forEach((el,i)=>el.setAttribute('aria-pressed',i===id));
+    find('#story').textContent=story;
     find('h1').textContent=name;
     document.title='創聲星 · '+name;
     find('#scene-index').textContent=pad(id+1)+' / 03';
@@ -78,7 +73,7 @@
   function seek(bar,preview=false){
     position=((bar+16)%16)*8;
     if(Tides.playing||preview)play(position);
-    else {updatePosition();paint();}
+    else updatePosition();
   }
   function updatePlayer(){
     playing=Tides.playing;
@@ -88,17 +83,11 @@
     find('#loop').setAttribute('aria-pressed',looping);
     find('#loop').title=looping?'取消單節循環':'循環目前小節';
     updatePosition();
-    paint();
   }
   function updateTempo(){
     const n=Number(bpm.value);
     find('output[for=bpm]').textContent=n+' BPM';
     bpm.style.setProperty('--percent',(n-56)/.6+'%');
-  }
-  function updateExport(){
-    const silent=!Tides.enabled.some((on,i)=>on&&Tides.levels[i]&&(i!==0||Tides.melody.some(Boolean)));
-    find('#midi').disabled=silent;
-    find('#wav').disabled=silent||exporting;
   }
   function refreshMix(){
     tracks.forEach(({button,s,slider,value},i)=>{
@@ -110,9 +99,7 @@
       slider.style.setProperty('--percent',slider.value+'%');
       value.textContent=slider.value;
     });
-    const drumHint=['從第 5 小節起，用手輕拍四下。哪些鼓聲落在兩拍之間？','每小節只有兩下鼓聲，分別在第 1 拍和第 3 拍。'][scene];
-    find('#story').textContent=solo===4&&drumHint?drumHint:solo<0?pieces[scene][2]:listening[solo];
-    updateExport();
+    find('#midi').disabled=!Tides.enabled.some((on,i)=>on&&Tides.levels[i]);
     updateTempo();
     drawScore();
     updatePlayer();
@@ -136,10 +123,7 @@
       solo=-1;
       changed();
       refreshMix();
-      if(!enabled){
-        const drumBreak=i===4&&scene===0&&(currentBar()<4||currentBar()>11);
-        if(drumBreak||!Tides.playing)play(drumBreak?32:Math.floor(position));
-      }
+      if(!enabled&&!Tides.playing)play(i===4&&scene===0?32:Math.floor(position));
     };
     s.onclick=()=>{
       solo=solo===i?-1:i;
@@ -247,8 +231,6 @@
       cell.classList.toggle('now',j===Math.floor(position)%8);
     });
     find('#undo').disabled=!history.length;
-    updateExport();
-    paint();
   }
   function mode(edit){
     editing=edit;
@@ -305,34 +287,13 @@
     };
     find('#toast').append(undo);
   };
-  function download(blob,name){
+  find('#midi').onclick=()=>{
+    const blob=new Blob([Tides.midiFile(Number(bpm.value))],{type:'audio/midi'});
     const link=document.createElement('a');
     link.href=URL.createObjectURL(blob);
-    link.download=name;
+    link.download=pieces[scene][5]+'-'+bpm.value+'bpm.mid';
     link.click();
-    setTimeout(()=>URL.revokeObjectURL(link.href),30000);
-  }
-  const filename=()=>pieces[scene][5]+'-'+bpm.value+'bpm';
-  find('#midi').onclick=()=>{
-    download(new Blob([Tides.midiFile(Number(bpm.value))],{type:'audio/midi'}),filename()+'.mid');
-  };
-  find('#wav').onclick=async()=>{
-    const name=filename()+'.wav',button=find('#wav');
-    exporting=true;
-    button.disabled=true;
-    button.textContent='匯出中';
-    notify('正在製作 16 小節的 WAV 音訊…');
-    try{
-      const blob=await Tides.wavFile(Number(bpm.value));
-      download(blob,name);
-      notify('已匯出 '+name);
-    }catch{
-      notify('無法製作 WAV，請重試或下載 MIDI。');
-    }finally{
-      exporting=false;
-      button.textContent='WAV ↓';
-      updateExport();
-    }
+    setTimeout(()=>URL.revokeObjectURL(link.href),3000);
   };
 
   const library=find('#library'),versions=find('#versions'),title=find('#version input');
@@ -357,7 +318,7 @@
       const [load,remove]=row.querySelectorAll('button');
       load.onclick=()=>{
         if(cache.has(item.scene)&&item.scene!==scene&&cache.get(item.scene).dirty &&
-           !confirm('取代該曲尚未儲存的編曲？'))return;
+           !confirm('取代該場景尚未儲存的編曲？'))return;
         if(item.scene===scene&&dirty&&!confirm('取代尚未儲存的編曲？'))return;
         switchScene(item.scene,item);
         library.close();notify('已載入「'+item.name+'」');
@@ -384,131 +345,71 @@
       dirty=false;library.close();notify('作品已存入本機作品集');
     }
   };
-  const rings=find('#rings'),paths=find('#paths');
-  const tau=Math.PI*2;
+  const rings=find('#rings'),sky=find('#sky');
+  const dust=Array.from({length:136},()=>[Math.random(),Math.random(),.3+Math.random()]);
   function resize(){
     drawScore();
-    for(const canvas of [rings,paths]){
-      if(!canvas.clientWidth)continue;
-      const d=Math.min(devicePixelRatio,2,Math.sqrt(3300000/(canvas.clientWidth*canvas.clientHeight)));
+    for(const canvas of [rings,sky]){
+      if(canvas.hidden) continue;
+      const d=Math.min(devicePixelRatio,2,Math.sqrt(2300000/(canvas.clientWidth*canvas.clientHeight)));
       canvas.width=Math.round(canvas.clientWidth*d);
       canvas.height=Math.round(canvas.clientHeight*d);
     }
-    paint();
+    paint(0);
   }
   function show(){
     const on=rings.hidden;
     document.body.classList.toggle('performing',on);
     rings.hidden=!on;
-    find('#show').textContent=on?'↙　返回編曲':'環形樂譜　↗';
+    find('#show').textContent=on?'⊟　返回編曲':'⛶　展演模式';
     find('#show').setAttribute('aria-pressed',on);
     if(on&&!Tides.playing)play();
     resize();
     window.scrollTo(0,0);
   }
   find('#show').onclick=show;
-
-  // Five continuous pitch contours. Every bead marks an actual onset in
-  // the score. The ordinate and curvature follow the instrument's register.
-  function contours(){
-    if(!paths.clientWidth)return;
-    const c=paths.getContext('2d'),w=paths.clientWidth,h=paths.clientHeight;
-    const d=paths.width/w;
-    c.setTransform(d,0,0,d,0,0);
+  function paint(t){
+    const c=sky.getContext('2d'),w=sky.width,h=sky.height;
     c.clearRect(0,0,w,h);
-    const p=position/128,phase=reduced.matches?0:p*tau;
-    const ox=w*.04,width=w*.92;
-    const size=Math.min(w/680,h/270);
-    const x=n=>ox+width*n/128;
-    const bloom=(a,b,r,color,k)=>{
-      const light=c.createRadialGradient(a,b,0,a,b,r);
-      light.addColorStop(0,color);light.addColorStop(1,color+'00');
-      c.fillStyle=light;c.globalAlpha=k;c.fillRect(a-r,b-r,r*2,r*2);
-    };
-    c.strokeStyle='#a3dfce';
-    c.lineWidth=.9;
-    for(let j=0;j<=16;j++){
-      c.globalAlpha=j%4===0?.19:.055;
-      const n=x(j*8);
+    if(reduced.matches)t=0;
+    c.fillStyle='#ffe7b0';
+    for(const [x,y,z] of dust){
+      c.globalAlpha=.45+.34*sin(t*1.45+x*82);
       c.beginPath();
-      c.moveTo(n,h*.21);c.lineTo(n,h*.78);
-      c.stroke();
-      if(j%4===0){
-        c.fillStyle='#b3d7cb';c.globalAlpha=.62;
-        c.beginPath();c.arc(n,h*.21,1.6*size,0,tau);c.fill();
-      }
+      c.arc(((x+t*.002*z)%1)*w,((y+Math.sin(x*40+t*.29)*.02-t*.017*z)%1+1)%1*h,Math.max(.6,z*w*.0008),0,Math.PI*2);
+      c.fill();
     }
-    c.globalCompositeOperation='lighter';
-    for(let i=4;i>=0;i--){
-      const color=colors[i];
-      const level=Tides.enabled[i]?Tides.levels[i]:0;
-      const points=[];
-      for(let j=0;j<128;j++){
-        const pitch=Tides.noteAt(i,j);
-        if(!pitch)continue;
-        const delta=i===4?(j%4===0?.10:-.15):(pitch-[71,58,57,40][i])*.014;
-        points.push([j,delta]);
+    if(playing&&!reduced.matches){
+      const n=Math.floor(position);
+      c.globalCompositeOperation='lighter';
+      for(let i=0;i<5;i++){
+        if(!Tides.enabled[i])continue;
+        c.fillStyle=colors[i];
+        // Bursts rise from the musicians on the current stage.
+        for(let j=0;j<8;j++){
+          const offset=(n+128-j)%128,pitch=Tides.noteAt(i,offset);
+          if(!pitch)continue;
+          const age=(j+position%1)/8;
+          const u=(pitch*1.37+offset*6.7+i);
+          c.globalAlpha=(1-age)*Tides.levels[i];
+          const x=w*(.69+.064*sin(u)+age*.13*sin(u*6)),y=h*(.75-age*(.53+.16*sin(u*3)));
+          c.beginPath();c.arc(x,y,(1-age)*w*.0014+.7,0,Math.PI*2);c.fill();
+        }
       }
-      if(!points.length)continue;
-      let prev=0;
-      const profile=[];
-      for(let j=0;j<=256;j++){
-        const n=j*.5,t=j/256;
-        while(prev+1<points.length&&points[prev+1][0]<=n)prev++;
-        const a=points[prev],b=points[(prev+1)%points.length];
-        const u=Math.max(0,(n-a[0])/((prev===points.length-1?128:b[0])-a[0]));
-        const note=a[1]+(b[1]-a[1])*(.5-.5*Math.cos(Math.PI*u));
-        const swell=Math.sin(Math.PI*t)**.93;
-        const curl=Math.sin((t*(1.05+i*.13+scene*.1)+i*.22)*tau-phase*.62);
-        const offset=(i-2)*.051+.18*curl-.52*note;
-        profile.push(h*(.49+offset*(.21+swell*.79)));
-      }
-      c.strokeStyle=color;
-      for(let line=-8;line<=8;line++){
-        c.lineWidth=size*(line===0?1.35:.78);
-        c.globalAlpha=(line===0?.86:.23)*(level+.065);
-        c.beginPath();
-        profile.forEach((y,j)=>{
-          const t=j/256;
-          const spread=.032+.083*Math.sin(t*tau*2.3+phase+i);
-          const v=y+h*spread*Math.sin(Math.PI*t)*line/8;
-          if(!j)c.moveTo(x(0),v);else c.lineTo(x(j/2),v);
-        });
-        c.stroke();
-      }
-      for(const [n] of points){
-        const acute=playing&&position>=n&&position-n<2;
-        const a=x(n),b=profile[n*2];
-        if(acute||i===0&&n%8===0)bloom(a,b,(acute?36:19)*size,color,level*(acute?.42:.22));
-        c.fillStyle=acute?'#fff6da':color;c.globalAlpha=(n%4?.66:1)*(level+.045);
-        c.beginPath();c.arc(a,b,(acute?3.5:n%4?1.1:2)*size,0,tau);c.fill();
-      }
+      c.globalCompositeOperation='source-over';
     }
-    c.globalCompositeOperation='source-over';
-    if(playing||position>0){
-      c.globalAlpha=.88;c.fillStyle='#ffe6b8';
-      c.fillRect(x(position),h*.2,Math.max(1,size),h*.6);
-    }
-    c.globalAlpha=1;
-  }
-  function paint(){
-    if(rings.hidden){contours();return;}
+    if(rings.hidden)return;
     const r=rings.getContext('2d'),s=rings.width;
     r.setTransform(s/800,0,0,s/800,s/2,s/2);
     r.clearRect(-400,-400,800,800);
-    const glow=r.createRadialGradient(0,0,12,0,0,395);
-    glow.addColorStop(0,'#102a2b');glow.addColorStop(1,'#07141600');
+    const glow=r.createRadialGradient(0,0,20,0,0,396);
+    glow.addColorStop(0,'#020b19fa');glow.addColorStop(.87,'#050917a6');glow.addColorStop(1,'#07131a00');
     r.fillStyle=glow;r.fillRect(-400,-400,800,800);
     const angle=n=>Math.PI*(n/64-.5);
-    for(let i=0;i<128;i++){
-      r.save();r.rotate(angle(i));r.globalAlpha=i%8?.24:.8;
-      r.fillStyle='#f4e9c3';r.fillRect(360,-.9,i%8?4:13,1.8);
-      r.restore();
-    }
     colors.forEach((color,i)=>{
       const radius=340-44*i;
       r.globalAlpha=Tides.enabled[i]?Tides.levels[i]:.14;
-      r.strokeStyle=color;r.lineWidth=1;r.beginPath();r.arc(0,0,radius,0,tau);r.stroke();
+      r.strokeStyle=color;r.lineWidth=1;r.beginPath();r.arc(0,0,radius,0,Math.PI*2);r.stroke();
       for(let n=0;n<128;n++){
         const pitch=Tides.noteAt(i,n);
         if(!pitch)continue;
@@ -519,13 +420,14 @@
     r.globalAlpha=1;r.fillStyle='#fff2ce';r.textAlign='center';
     r.font='39px PMingLiU,serif';r.fillText(pieces[scene][0],0,0);
     r.font='22px Consolas';r.fillText(pad(currentBar()+1)+' / 16',0,49);
-    r.rotate(angle(position));r.fillRect(142,-1,234,2);
+    r.rotate(angle(position));r.fillRect(152,-1,215,2);
   }
+  const sin=Math.sin;
   function step(time){
     if(time-lastDraw>=(reduced.matches?170:32)){
       lastDraw=time;
       if(Tides.playing){position=Tides.step;updatePosition();}
-      if(playing)paint();
+      if(playing||!reduced.matches)paint(time/1000);
     }
     requestAnimationFrame(step);
   }
