@@ -2,7 +2,7 @@ import {preloadCast} from './players.js';
 import {stoneFinish} from './valley.js';
 import {signals} from './signals.js';
 import * as T from 'three';
-import {network,directions} from './network.js';
+import {directions} from './network.js';
 import {plan,clamp} from './plan.js';
 import {Kit,V,lit} from './kit.js';
 import {skyline} from './streets.js';
@@ -11,6 +11,7 @@ import {atmosphere} from './weather.js';
 import {crowd} from './people.js';
 import {CitySound} from './sound.js';
 import {hud} from './hud.js';
+import {notes,spectrum} from './listen.js';
 
 const dialogue=[
   '聽，第一道門還跟得上我的腳步。試著往前走七道門，兩列琴音會逐漸錯開。到西邊的測量所就能校回來。',
@@ -22,14 +23,14 @@ const dialogue=[
 ];
 
 class Street {
-  constructor(visit){
-    this.visit=visit;
+  constructor(host){
+    this.host=host;
     this.abort=new AbortController();
     this.soundOn=false;
   }
   start(){
-    const visit=this.visit,el=visit.el;
-    const c=this.city=plan(visit.atlas.world.id);
+    const {host}=this,{el}=host;
+    const c=this.city=plan(host.id);
     const canvas=this.canvas=document.createElement('canvas');
     const context=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'});
     if(!context)throw Error('WebGL 2 unavailable');
@@ -50,7 +51,8 @@ class Street {
     k.finish();
     this.glow=k.lights();
     this.crowd=crowd(scene,c);
-    this.sound=new CitySound(c);
+    this.hud=hud(host,c);
+    this.sound=new CitySound(c,this.hud.find('score'));
     this.sound.phase=0;
     this.signals=signals(scene,c,this.sound.beat);
     this.weather=c.style==='castle'?3:['medieval','jazz','electronic','tv','game','film','internet'].includes(c.id)?1:0;
@@ -65,20 +67,18 @@ class Street {
       if(Array.isArray(stored))this.heard=new Set(stored.filter(i=>Number.isInteger(i)&&i>=0&&i<6));
     }catch{}
     this.media=matchMedia('(prefers-reduced-motion: reduce)');
-    this.hud=hud(visit,c);
     this.hud.updateParts(this.heard);
     this.bind();
     this.resize();
-    this.land(visit.atlas.active);
+    this.land(host.site);
     this.setWeather(this.weather);
     this.last=performance.now();
     this.frame(this.last);
-    el.classList.add('roaming');
     canvas.focus({preventScroll:true});
   }
   resize(){
     const w=innerWidth,h=innerHeight;
-    const scale=Math.min(devicePixelRatio,Math.sqrt(4850000/(w*h)),1.8);
+    const scale=Math.min(devicePixelRatio,Math.sqrt(8294400/(w*h)),2);
     this.renderer.setSize(Math.round(w*scale),Math.round(h*scale),false);
     this.camera.aspect=w/h;
     this.camera.fov=w<h?76:62;
@@ -105,6 +105,7 @@ class Street {
     this.hud.find('line').setAttribute('points',this.paths[i].way.map(p=>p.slice(0,2).join(',')).join(' '));
   }
   travel(i){
+    this.focusPart(null);
     if(this.quick)return this.go(i);
     const {way,metres}=this.paths[i];
     if(!Number.isFinite(metres)){
@@ -165,7 +166,8 @@ class Street {
     this.message(d.site===1?'沿棧橋上行，前往燈塔觀景臺。':'向前走進'+d.name+'，開啟聲音聽排練。');
   }
   go(i){
-    this.visit.move(i-this.visit.atlas.active);
+    this.focusPart(null);
+    this.land(i);
     this.canvas.focus({preventScroll:true});
   }
   resetInput(){
@@ -189,36 +191,46 @@ class Street {
   music(on){
     this.soundOn=on;
     this.muted=!on;
-    if(on)this.sound.start();else this.sound.stop();
+    if(!on)this.focusPart(null);
+    if(on)this.sound.start(this.avatar);else this.sound.stop();
     this.hud.find('music').setAttribute('aria-pressed',on);
-    this.hud.find('music span').textContent=on?'聲音開啟':'開啟聲音';
+    this.hud.find('music span').textContent=on?'暫停聲音':'開啟聲音';
+    if(this.popup==='notes')notes(this);
   }
-  journal(on){
-    const el=this.visit.el;
-    this.reading=on;
-    el.classList.toggle('reading',on);
-    if(on){
-      this.hide();
-      this.resetInput();
-      this.sound.stop();
-      this.visit.find('.cue').focus({preventScroll:true});
-    }else{
-      Tides.stop();this.visit.sync();
-      if(this.soundOn)this.sound.start();
-      this.canvas.focus({preventScroll:true});
+  focusPart(part){
+    // null restores spatial listening, -1 balances the complete ensemble.
+    if(part==null&&this.sound.focus==null)return;
+    if(part!=null&&!this.soundOn)this.music(true);
+    this.sound.focus=part;
+    if(this.sound.score){
+      this.sound.score.isolated=part!=null;
+      this.sound.score.update();
     }
+    this.finaleEnd=part===-1?this.sound.ac.currentTime+64*this.sound.beat:null;
+    this.hud.updateParts(this.heard);
+    if(part===-1)this.hud.find('parts span').textContent='結束合奏';
+    if(this.popup==='notes')notes(this);
+  }
+  finale(){
+    this.focusPart(this.sound.focus===-1?null:-1);
+    if(!this.popup)this.message(this.sound.focus===-1?'六部合奏　·　八小節後回到漫遊配樂':'已回到漫遊配樂');
   }
   panel(type){
     this.resetInput();
+    if(this.sound.focus>=0&&this.sound.focus!=null)this.focusPart(null);
     this.popup=type;
     const {find}=this.hud;
     find('sheet').hidden=false;
+    find('sheet').setAttribute('aria-label',{talk:'居民交談',map:'步行地圖',notes:'聆聽手記'}[type]);
     find('detail').hidden=type!=='talk';
     find('map').hidden=type!=='map';
+    find('notes').hidden=type!=='notes';
+    if(type==='notes')notes(this);
     if(type==='map')this.showPaths();
     find('nav').setAttribute('aria-expanded',type==='map');
+    find('journal').setAttribute('aria-expanded',type==='notes');
     if(type==='talk'){
-      const s=this.visit.site,i=this.active;
+      const i=this.active,s=districtFor(this.city.id,i);
       if(!this.interior&&!this.media.matches)this.crowd.leads[i].speechUntil=this.time+2.9;
       find('detail small').textContent=s.name+'　/　'+s.roles[0];
       find('detail strong').textContent=s.action;
@@ -240,13 +252,14 @@ class Street {
   }
   hide(){
     this.popup=null;
+    if(this.sound.focus!=null&&this.sound.focus>=0)this.focusPart(null);
     this.hud.find('sheet').hidden=true;
     this.hud.find('nav').setAttribute('aria-expanded',false);
+    this.hud.find('journal').setAttribute('aria-expanded',false);
   }
   back(){
-    if(this.reading)this.journal(false);
-    else if(this.popup){this.hide();this.canvas.focus({preventScroll:true});}
-    else this.visit.close();
+    if(this.popup){this.hide();this.canvas.focus({preventScroll:true});}
+    else this.hud.find('back').click();
   }
   perform(){
     if(this.interior){
@@ -262,21 +275,15 @@ class Street {
     }
     const i=this.active;
     if(!this.soundOn&&!this.muted)this.music(true);
-    this.join(i);
-    this.visit.cues.set(this.visit.key,this.visit.site);
-    this.visit.el.classList.add('lit');
-    this.visit.find('.cue').textContent='再次'+this.visit.site.action;
-    this.visit.find('p').textContent=this.visit.site.result;
-    this.visit.lastLook=Date.now();
-    Tides.enabled[this.visit.feature]=true;
-    this.visit.sync();
+    const completed=this.join(i);
     this.sound.cue(i);
     this.hide();
-    const result=this.city.style==='orbit'&&i===3?'校準完成。走過下一道石門前，兩道琴音會保持同步。':this.visit.site.result;
-    this.message(result+(this.heard.size===6?'　六個聲部已合奏。':''));
+    const result=this.city.style==='orbit'&&i===3?'校準完成。走過下一道石門前，兩道琴音會保持同步。':districtFor(this.city.id,i).result;
+    if(!completed)this.message(result);
     this.canvas.focus({preventScroll:true});
   }
   join(i){
+    const before=this.heard.size;
     this.heard.add(i);
     try{localStorage.setItem('musica.city.'+this.city.id,JSON.stringify([...this.heard]));}catch{}
     this.hud.updateParts(this.heard);
@@ -288,15 +295,23 @@ class Street {
       if(i===4)this.setWeather(2);
     }
     this.sound.phase=this.phase;
+    if(before===5&&this.heard.size===6){
+      if(this.soundOn)this.finale();
+      else this.message('聲部已集齊。點「聽六部合奏」開始聆聽。');
+      return true;
+    }
+    return false;
   }
   bind(){
     const {ui,find}=this.hud,canvas=this.canvas;
     const on=(el,name,fn)=>el.addEventListener(name,fn,{signal:this.abort.signal});
-    find('back').onclick=()=>this.visit.close();
+    find('parts').onclick=()=>this.heard.size===6?this.finale():this.panel('map');
     find('music').onclick=()=>this.music(!this.soundOn);
     find('weather').onclick=()=>this.setWeather((this.weather+1)%4);
-    find('journal').onclick=()=>this.journal(true);
-    find('resume').onclick=()=>this.journal(false);
+    find('journal').onclick=()=>this.popup==='notes'?this.back():this.panel('notes');
+    find('listen').onclick=()=>this.music(!this.soundOn);
+    find('solo').onclick=()=>this.focusPart(this.sound.focus===this.active?null:this.active);
+    find('neighbour').onclick=()=>this.heard.size===6?this.finale():this.go((this.active+3)%6);
     find('nav').onclick=()=>this.popup==='map'?this.hide():this.panel('map');
     find('dismiss').onclick=()=>this.back();
     find('talk').onclick=find('tag').onclick=()=>this.panel('talk');
@@ -309,15 +324,16 @@ class Street {
     }
     for(const button of ui.querySelectorAll('[data-door]'))button.onclick=()=>this.door(+button.dataset.door);
     on(window,'resize',()=>this.resize());
-    on(canvas,'webglcontextlost',()=>this.visit.stopCity());
+    on(canvas,'webglcontextlost',()=>this.host.onLost());
     on(window,'blur',()=>this.resetInput());
     on(document,'visibilitychange',()=>{
       this.resetInput();
       if(document.hidden)this.sound.stop();
-      else if(!this.reading && this.soundOn)this.sound.start();
+      else if(this.soundOn)this.sound.start(this.avatar);
     });
-    on(this.visit.el,'keydown',e=>{
-      if(this.reading||e.altKey||e.ctrlKey||e.metaKey)return;
+    on(window,'keydown',e=>{
+      if(e.altKey||e.ctrlKey||e.metaKey)return;
+      if(e.code==='Escape'&&!e.repeat){this.back();return;}
       if(e.code==='KeyM'&&!e.repeat)find('nav').click();
       if(e.code==='KeyE'&&!e.repeat){
         if(this.popup==='talk')this.perform();
@@ -396,7 +412,7 @@ class Street {
         const next=goal??(this.active+1+picked.i%5)%6;
         this.message('「我正要去'+districtFor(this.city.id,next).name+'，你可以按地圖找路。」');
       }else{
-        this.message(picked.pose==='sit'?'「聽，'+this.visit.site.roles[0]+'正在等人一起演奏。」':'「樂句結束之前，請跟我一起打拍子。」');
+        this.message(picked.pose==='sit'?'「聽，'+districtFor(this.city.id,this.active).roles[0]+'正在等人一起演奏。」':'「樂句結束之前，請跟我一起打拍子。」');
         this.sound.cue(this.active);
       }
       return;
@@ -409,7 +425,7 @@ class Street {
     }
   }
   walk(dt){
-    if(this.popup||this.reading)return;
+    if(this.popup)return;
     const p=this.avatar,k=code=>+this.keys.has(code);
     p.yaw+=dt*1.96*(k('ArrowRight')-k('ArrowLeft'));
     const f=k('KeyW')+k('ArrowUp')-k('KeyS')-k('ArrowDown')-this.axis.z;
@@ -457,7 +473,6 @@ class Street {
     const deck=this.city.gallery(p.x,p.z)||this.city.bridge(p.x,p.z);
     const i=room?room.site:deck?1:distances.indexOf(Math.min(...distances));
     if(i!==this.active && (room||deck||distances[i]+.6<distances[this.active])){
-      this.visit.move(i-this.active,true);
       this.active=i;this.hud.heading(i);
     }
   }
@@ -495,7 +510,7 @@ class Street {
   }
   frame=now=>{
     const dt=clamp((now-this.last)/1000,0,.09);
-    if(document.hidden||this.reading||now-this.last<15&&this.time>0){
+    if(document.hidden||now-this.last<15&&this.time>0){
       this.raf=requestAnimationFrame(this.frame);return;
     }
     this.last=now;this.time+=dt;
@@ -529,7 +544,14 @@ class Street {
       u.time.value=t;u.rain.value=weather.rain;u.night.value=weather.night;
     }
     this.sound.phase=this.phase;
+    if(this.finaleEnd!=null&&this.sound.ac.currentTime>=this.finaleEnd)this.focusPart(null);
+    const before=this.sound.score?.current;
     this.sound.mix(p,this.heard,weather.rain);
+    if(this.popup==='notes'){
+      if(before!==this.sound.score?.current)notes(this);
+      if(!reduced)spectrum(this);
+      else this.hud.find('spectrum').hidden=true;
+    }
     for(const [i,fn] of this.effects)fn(t,(c.style!=='orbit'?this.lastCue:this.lastCue%3)===i?this.pulse:0,this.lastCue);
     this.signals(t,this.soundOn?this.sound.clock():t,this.phase,this.pulse,this.lastCue,this.crowd.leads,reduced);
     this.crowd.update(reduced?0:dt,t,weather,this.pulse?this.lastCue:null,p,reduced?0:(this.soundOn?this.sound.clock():t)/(this.sound.beat*2));
@@ -544,7 +566,6 @@ class Street {
     this.hud?.ui.remove();
     this.sound?.dispose();
     this.crowd?.dispose();
-    this.visit.el.classList.remove('roaming','reading');
     const resources=new Set();
     this.scene?.traverse(o=>{
       if(o.isInstancedMesh)o.dispose();
@@ -560,5 +581,4 @@ class Street {
   }
 }
 Street.preload=preloadCast;
-Street.distances=id=>network(id).paths.slice(0,6).map(row=>row.slice(0,6).map(p=>Math.round(p.length)));
 window.MusicaStreet=Street;

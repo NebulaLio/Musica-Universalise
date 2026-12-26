@@ -3,7 +3,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
-const root = process.argv[2] || process.cwd();
+const root = path.resolve(process.argv[2] || process.cwd());
 const port = Number(process.argv[3] || 8099);
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -24,7 +24,7 @@ const types = {
 http.createServer((req, res) => {
   const url = decodeURIComponent((req.url || '/').split('?')[0]);
   let file = path.join(root, url === '/' ? 'index.html' : url);
-  if (!file.startsWith(root)) {
+  if (file !== root && !file.startsWith(root + path.sep)) {
     res.writeHead(403).end('forbidden');
     return;
   }
@@ -39,11 +39,26 @@ http.createServer((req, res) => {
         res.writeHead(500).end('read error');
         return;
       }
-      res.writeHead(200, {
+      const headers = {
         'content-type': types[path.extname(file).toLowerCase()] || 'application/octet-stream',
         'cache-control': 'no-store',
-        'access-control-allow-origin': '*'
-      });
+        'access-control-allow-origin': '*',
+        'accept-ranges': 'bytes'
+      };
+      // HTMLMediaElement needs byte ranges to resume a song after changing scenes.
+      const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
+      if (range) {
+        const start = Number(range[1]);
+        const end = Math.min(data.length - 1, range[2] ? Number(range[2]) : data.length - 1);
+        if (start > end) {
+          res.writeHead(416, {'content-range': 'bytes */' + data.length}).end();
+          return;
+        }
+        headers['content-range'] = 'bytes ' + start + '-' + end + '/' + data.length;
+        data = data.subarray(start, end + 1);
+      }
+      headers['content-length'] = data.length;
+      res.writeHead(range ? 206 : 200, headers);
       res.end(data);
     });
   });

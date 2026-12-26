@@ -1,5 +1,4 @@
-// Two sides of each district share a musical tradition. Their residents work
-// together. The local clock advances a minute every ten seconds.
+// Paired residents work on two sides of each musical tradition.
 (() => {
   const districts = {
     medieval: [
@@ -113,7 +112,6 @@
     const [original,story]=MusicaPlaces[id][i%3];
     const reverse=i>=3;
     return {
-      painting:'url("assets/districts/'+id+(reverse?'-night':'')+'.webp")',
       name:reverse?other:original, neighbour:reverse?original:other,
       story:reverse?partner+reply+'。從這裡可以聽見'+original+'傳來的聲音。':story,
       roles:reverse?[partner,lead]:[lead,partner], work:reverse?[reply,work]:[work,reply],

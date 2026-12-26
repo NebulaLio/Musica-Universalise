@@ -1,6 +1,7 @@
 import {noteAt} from './band.js';
 import {phrase} from './chamber.js';
 import {clamp} from './plan.js';
+import {ValleyScore} from './score.js';
 
 // Six eight-step parts. A nearby player is audible before they join the score.
 const parts=[
@@ -14,12 +15,13 @@ const modes=[
 ];
 
 export class CitySound{
-  constructor(city){
+  constructor(city,scoreButton){
     this.city=city;
+    this.scoreButton=scoreButton;
     this.on=false;
     this.beat=30/(city.bpm||[66,79,102,94,72,86,90][city.seed]);
   }
-  start(){
+  start(player){
     if(!this.ac){
       const ac=this.ac=new AudioContext();
       const limit=ac.createDynamicsCompressor();
@@ -34,12 +36,20 @@ export class CitySound{
       const loop=ac.createBufferSource();loop.buffer=noise;loop.loop=true;
       this.low=ac.createBiquadFilter();this.low.frequency.value=350;
       loop.connect(this.low).connect(this.wind);loop.start();
+      let instruments=this.bus;
+      if(this.city.id==='medieval'&&this.scoreButton){
+        instruments=ac.createGain();
+        instruments.gain.value=0;
+        instruments.connect(this.bus);
+        this.score=new ValleyScore(ac,this.bus,instruments,this.scoreButton);
+      }
       this.lanes=parts.map(()=>{
         const gain=ac.createGain(),pan=ac.createStereoPanner();
-        gain.gain.value=0;gain.connect(pan).connect(this.bus);return {gain,pan};
+        gain.gain.value=0;gain.connect(pan).connect(instruments);return {gain,pan};
       });
       this.next=0;this.step=0;
     }
+    if(this.score&&player)this.score.locate(player,this.city.sites,this.city.roomAt(player.x,player.z));
     this.setPlayback(true);
   }
   stop(){this.setPlayback(false);}
@@ -47,16 +57,18 @@ export class CitySound{
     this.on=on;
     const ac=this.ac;
     if(!ac)return;
+    this.score?.enable(on);
     try{
       if(on)await ac.resume();else await ac.suspend();
     }catch(error){
-      // Leaving during a journal transition cancels pending audio commands.
+      // Leaving the walk cancels pending audio commands.
       if(this.ac===ac||error.name!=='InvalidStateError')throw error;
     }
   }
   dispose(){
     const ac=this.ac;
     this.on=false;
+    this.score?.dispose();
     this.ac=null;
     ac?.close();
   }
@@ -125,8 +137,7 @@ export class CitySound{
   }
   concert(i,n,root,at){
     const out=this.lanes[i].gain,room=this.city.rooms[i],beat=this.beat;
-    const melodic=['lute','electric','guitar','bass','organ','bow','drum','decks','harp','flute','trumpet','sax','piano','synth','chant','rope','sing','voice'];
-    const role=melodic.includes(room.job)?room.job:room.partner;
+    const role=room.voice;
     const med=this.city.id==='medieval';
     const pitch=med?50+[0,2,3,5,7,5,3,2][(n>>2)%8]:root+noteAt(n/2);
     if(role==='rope'){
@@ -159,13 +170,24 @@ export class CitySound{
     if(!this.on)return;
     const now=this.ac.currentTime;
     const room=this.city.roomAt(p.x,p.z);
+    if(this.score){
+      this.score.locate(p,this.city.sites,room);
+      this.score.update();
+    }
     const hall=room?.side;
-    this.roomBus.gain.setTargetAtTime(hall?1:0,now,.115);
-    this.wind.gain.setTargetAtTime((.043+.133*wet)*(room ? .14 : 1),now,.55);
+    const isolated=this.focus!=null;
+    this.roomBus.gain.setTargetAtTime(hall&&!isolated?1:0,now,.115);
+    this.wind.gain.setTargetAtTime(isolated?0:(.043+.133*wet)*(room ? .14 : 1),now,isolated?.1:.55);
     this.low.frequency.setTargetAtTime(230+wet*1370,now,.55);
     const sites=this.city.sites;
     const atDesk=Math.hypot(p.x-sites[3][0],p.z-sites[3][1])<10;
     this.lanes.forEach(({gain,pan},i)=>{
+      if(isolated){
+        const full=this.focus===-1;
+        gain.gain.setTargetAtTime(full?.59:this.focus===i?1:0,now,.12);
+        pan.pan.setTargetAtTime(full?(i-2.5)*.18:0,now,.12);
+        return;
+      }
       const r=this.city.rooms[i],source=r?.form?r.point(-.96,.74):sites[i];
       const dx=source[0]-p.x,dz=source[1]-p.z;
       const dist=Math.hypot(dx,dz,r?.form?r.y-this.city.height(p.x,p.z):0);
@@ -179,6 +201,11 @@ export class CitySound{
     while(this.next<now+.13){
       const n=this.step++,seed=this.city.seed;
       if(hall&&n%2===0)phrase(this,room.site,n>>1,this.next);
+      if(this.score && this.score.ensemble.target===0 && this.score.ensemble.gain.value===0){
+        // Keep the performers' clock running without synthesising muted parts.
+        this.next+=this.beat;
+        continue;
+      }
       const base=48+[2,5,0,7,1,4,2][seed]+modes[seed][(n>>3)%4];
       parts.forEach((line,i)=>{
         if(this.city.style!=='orbit'){this.concert(i,n,base,this.next);return;}

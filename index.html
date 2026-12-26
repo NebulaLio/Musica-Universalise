@@ -2,134 +2,90 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#03050a">
-  <meta name="description" content="Musica Universalis · Spatial Nexus：即時三維音樂宇宙。程序化幾何、自訂著色器、空間導航與可抵達的三座宇宙。">
-  <title>Musica Universalis · Spatial Nexus</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='32' fill='%2303050a'/%3E%3Ccircle cx='32' cy='32' r='3.2' fill='%237fe3d2'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='%23e8c79e' stroke-opacity='.55' stroke-width='1.4' stroke-dasharray='2 6'/%3E%3Cellipse cx='32' cy='32' rx='25' ry='9' transform='rotate(-30 32 32)' fill='none' stroke='%23a6c8ff' stroke-opacity='.35' stroke-width='1'/%3E%3Ccircle cx='50' cy='20' r='1.8' fill='%23ff9fd6'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="nexus.css">
-  <link rel="prefetch" href="studio.html">
-  <link rel="prefetch" href="assets/studio-tide.webp">
-  <link rel="stylesheet" href="passage.css?v=3">
-  <script src="passage.js?v=3"></script>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#071414">
+  <meta name="description" content="從一段哼唱開始。跟著耳朵聽七首作品，在 21 個聽感實驗裡切換節奏、音色與和聲，或到創聲星親手編一段樂曲。">
+  <title>聆聽室 · Musica Universalis</title>
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="listening.css">
+  <script defer src="waveforms.js"></script>
+  <script defer src="guide.js"></script>
+  <script defer src="lessons.js"></script>
+  <script defer src="resonance.js"></script>
+  <script defer src="listening.js"></script>
 </head>
-<body class="nexus-page">
-  <div class="webgl-layer" aria-hidden="true">
-    <canvas id="nexusCanvas"></canvas>
-  </div>
-  <div class="grain" aria-hidden="true"></div>
-  <div class="scanlines" aria-hidden="true"></div>
-  <div class="edge-glow" aria-hidden="true"></div>
-
-  <header class="nexus-top">
-    <a class="nexus-brand" href="index.html" data-magnetic data-cursor-label="NEXUS" aria-label="Musica Universalis Spatial Nexus，首頁">
-      <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 56 56" fill="none">
-          <circle cx="28" cy="28" r="3" fill="#7fe3d2"/>
-          <circle cx="28" cy="28" r="14" stroke="rgba(232,199,158,.55)" stroke-width="1" stroke-dasharray="1.5 5"/>
-          <ellipse cx="28" cy="28" rx="22" ry="8" transform="rotate(-28 28 28)" stroke="rgba(166,200,255,.38)" stroke-width="1"/>
-          <circle cx="45" cy="16" r="1.7" fill="#e8c79e"/>
-          <circle cx="12" cy="39" r="1.2" fill="#ff9fd6"/>
-        </svg>
-      </span>
-      <span class="brand-copy">
-        <span class="brand-title">MUSICA UNIVERSALIS</span>
-        <span class="brand-sub">音 樂 宇 宙　 /　星 圖</span>
-      </span>
-    </a>
-
-    <div class="top-actions">
-      <button class="nexus-btn" id="soundBtn" type="button" data-magnetic data-cursor-label="AUDIO" aria-pressed="false">
-        <span class="nexus-btn__dot" aria-hidden="true"></span>
-        <span>SOUND OFF</span>
-      </button>
-      <button class="nexus-btn" id="guideBtn" type="button" data-magnetic data-cursor-label="GUIDE" aria-expanded="false">
-        <span>操作</span>
-      </button>
-      <button class="nexus-btn" id="resetBtn" type="button" data-magnetic data-cursor-label="RESET">
-        <span>歸位</span>
-      </button>
+<body>
+  <a href="#play" class="skip">跳到播放器</a>
+  <header>
+    <div class="wrap top">
+      <a class="brand" href="#listen" aria-label="音樂宇宙首頁"><img src="mark.svg" width="46" height="46" alt=""><span>Musica <i>Universalis</i></span></a>
+      <nav aria-label="主選單">
+        <a id="listenNav" href="#listen">聆聽室</a>
+        <a id="lessonNav" href="#learn">聽感實驗</a>
+        <a id="walkNav" href="walk.html?planet=medieval">聲音漫遊</a>
+        <a href="studio.html">創聲星</a>
+      </nav>
+      <button id="myList" aria-haspopup="dialog" class="plain"><span data-icon="heart"></span>我的收藏<span id="total"></span></button>
     </div>
   </header>
-
-  <section class="nexus-intro" id="intro" aria-labelledby="introTitle">
-    <div class="intro-veil" aria-hidden="true"></div>
-    <div class="intro-inner">
-      <p class="intro-eyebrow">A MUSICAL ATLAS　·　01 — 03</p>
-      <h1 class="intro-title" id="introTitle">
-        <span>MUSICA</span>
-        <em>UNIVERSALIS</em>
-      </h1>
-      <p class="intro-sub">一座以聲音為引力，以記憶為座標的立體星圖。</p>
-      <p class="intro-note">三座宇宙 · 二十一顆行星 · 一百二十六處風景</p>
-    </div>
-    <div class="intro-bottom">
-      <div class="load-line">
-        <div class="load-line__head"><span id="loadStatus">INITIALIZING SPATIAL FIELD</span><span><b id="loadPercent">00</b>%</span></div>
-        <div class="load-line__track" aria-hidden="true"><span id="loadBar"></span></div>
+  <main>
+    <section class="stage" aria-labelledby="title">
+      <div class="wrap feature">
+        <div class="aura">
+          <canvas id="soundshape" aria-hidden="true"></canvas>
+          <button class="focus-toggle plain" id="focus" aria-pressed="false" aria-label="專注聆聽" title="專注聆聽"><span data-icon="expand"></span><span>專注聆聽</span></button>
+        </div>
+        <div class="intro">
+          <div class="eyebrow"><span class="line"></span><span id="kicker"></span></div>
+          <div aria-live="polite" aria-atomic="true">
+            <h1 id="title">石與山谷</h1>
+            <p id="subtitle" lang="en">Stone and Valley</p>
+          </div>
+          <p id="lead"></p>
+          <div id="compare" hidden role="group" aria-label="切換聆聽版本">
+            <button data-mode="0"><i>A</i><span></span></button>
+            <button data-mode="1"><i>B</i><span></span></button>
+          </div>
+        </div>
+        <div class="player">
+          <div class="soundline">
+            <div id="timeline">
+              <canvas id="wave" aria-hidden="true"></canvas>
+              <input id="timelineRange" type="range" min="0" step=".05" value="0" max="158.4" aria-label="播放進度">
+              <span id="hoverTime" hidden></span>
+            </div>
+            <div class="time"><span id="elapsed">00:00</span><span id="length"></span></div>
+          </div>
+          <div class="buttons">
+            <button id="prev" aria-label="上一首" title="上一首" data-icon="prev"></button>
+            <button id="play" aria-label="播放" title="播放（空白鍵）" data-icon="play"></button>
+            <button id="next" aria-label="下一首" title="下一首" data-icon="next"></button>
+            <span class="sep"></span>
+            <button id="repeat" aria-label="單曲循環" title="單曲循環" data-icon="repeat" aria-pressed="false"></button>
+            <button id="love" aria-label="收藏" title="收藏" data-icon="heart" aria-pressed="false"></button>
+            <div class="volume"><button id="mute" aria-label="靜音" title="靜音" data-icon="volume"></button><input aria-label="音量" id="volume" type="range" min="0" max="1" step=".01" value=".8"></div>
+          </div>
+          <div id="notice" role="status"></div>
+        </div>
+        <div class="listen-notes" id="notes"></div>
       </div>
-      <button class="enter-btn" id="enterBtn" type="button" data-magnetic data-cursor-label="ENTER" disabled>
-        <span>進入音樂宇宙</span><i aria-hidden="true">↗</i>
-      </button>
-      <button class="intro-skip" id="skipBtn" type="button">略過序章</button>
-    </div>
-  </section>
-
-  <div class="destinations">
-    <p><span>01 — 03</span>　MUSICAL UNIVERSES</p>
-    <h2>選擇你的音樂宇宙</h2>
-  </div>
-  <a class="create-link" href="studio.html" data-cursor-label="MIX">
-    <span>創聲星</span><i></i>編織你的配樂　↗
-  </a>
-  <div class="node-labels" id="nodeLabels" aria-label="宇宙入口"></div>
-
-  <aside class="nexus-readout" id="readout" aria-live="polite">
-    <p class="readout-eyebrow"><span>FIELD / <b id="readoutNumeral">00</b></span><span id="readoutEn">CORE</span></p>
-    <h2 class="readout-title" id="readoutTitle">創聲星</h2>
-    <p class="readout-desc" id="readoutDesc">在創聲星上，把五個聲部編成自己的《潮汐之間》。</p>
-    <a class="readout-enter" id="enterUniverse" href="classic.html" data-magnetic data-cursor-label="ENTER">
-      <span>ENTER UNIVERSE</span><i aria-hidden="true">↗</i>
-    </a>
-  </aside>
-
-  <div class="control-guide" id="guide" aria-hidden="true">
-    <p class="guide-title">CONTROL SURFACE</p>
-    <dl>
-      <div><dt>DRAG</dt><dd>環繞星圖 / 旋轉核心</dd></div>
-      <div><dt>SHIFT + DRAG</dt><dd>拉伸核心</dd></div>
-      <div><dt>WHEEL</dt><dd>推進 / 拉遠景深</dd></div>
-      <div><dt>4</dt><dd>創聲星 · 原創混音室</dd></div>
-      <div><dt>DOUBLE CLICK</dt><dd>拆解核心</dd></div>
-      <div><dt>1 / 2 / 3</dt><dd>前往三座宇宙</dd></div>
-      <div><dt>R / E</dt><dd>重置視角 / 引爆核心</dd></div>
-      <div><dt>ESC</dt><dd>收起面板</dd></div>
-    </dl>
-    <p class="guide-note">在移動裝置上以單指環繞、雙指縮放。</p>
-  </div>
-
-  <div class="nexus-bottom">
-    <p class="bottom-hint"><span class="hint-dot" aria-hidden="true"></span>拖曳環繞<span class="hint-sep">/</span>滾輪縮放</p>
-    <p class="bottom-telemetry"><span id="fps">60</span> FPS<span class="hint-sep">/</span><span id="renderInfo">WEBGL 2</span></p>
-    <p class="bottom-coordinates">21 行星　/　126 地點</p>
-  </div>
-
-  <div class="custom-cursor" id="cursor" aria-hidden="true">
-    <span class="cursor-trail cursor-trail--one"></span>
-    <span class="cursor-trail cursor-trail--two"></span>
-    <span class="cursor-trail cursor-trail--three"></span>
-    <span class="cursor-ring"></span>
-    <span class="cursor-dot"></span>
-    <span class="cursor-label" id="cursorLabel"></span>
-  </div>
-
-  <div class="warp-flash" id="warpFlash" aria-hidden="true"></div>
-  <div class="status-announcer" id="statusAnnouncer" role="status" aria-live="polite"></div>
-
-  <noscript>
-    <div class="nexus-fallback">這個三維體驗需要 JavaScript 與 WebGL 2。請開啟後重新載入。</div>
-  </noscript>
-
-  <script src="nexus.bundle.js?v=3" defer></script>
+    </section>
+    <section id="shelf" class="wrap" aria-labelledby="shelfTitle">
+      <div class="shelf-head">
+        <div class="heading"><h2 id="shelfTitle"></h2><span id="collection"></span></div>
+        <button id="auto" class="plain" role="switch" aria-checked="true">連續播放<i></i></button>
+        <div id="categories" role="group" aria-label="選擇宇宙" hidden></div>
+      </div>
+      <div class="albums" id="items"></div>
+    </section>
+    <section class="wrap journal" id="more" tabindex="-1" aria-label="聆聽筆記"></section>
+  </main>
+  <footer class="wrap"><a href="#listen">Musica Universalis</a><span>音樂宇宙</span><button id="about" aria-haspopup="dialog">關於作品</button></footer>
+  <dialog id="drawer" aria-labelledby="drawerTitle">
+    <div class="drawer-head"><h2 id="drawerTitle"></h2><button id="close" aria-label="關閉" data-icon="close"></button></div>
+    <div id="drawerContent"></div>
+  </dialog>
+  <audio id="record" preload="none" playsinline></audio>
+  <noscript>請啟用 JavaScript 以使用播放與對照功能。<a href="audio/medieval/stone-and-valley.mp3">直接聆聽《石與山谷》</a></noscript>
 </body>
 </html>
