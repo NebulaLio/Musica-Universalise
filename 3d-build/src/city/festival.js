@@ -2,7 +2,7 @@ import {frontage} from './fronts.js';
 import {avenue} from './avenues.js';
 import * as T from 'three';
 import {TAU} from './plan.js';
-import {dark,bronze,gold,lit,wood,paint,shade,V} from './kit.js';
+import {dark,gold,lit,wood,shade} from './kit.js';
 import {lantern} from './streets.js';
 import {furnish} from './fixtures.js';
 
@@ -40,41 +40,25 @@ function spire(k,s,height,r,c){
   k.pole(gold,0,height+3.73,0,.034,.81);k.ball(gold,0,height+3.64,0,.18);
 }
 
-function sign(k,r,color,top){
-  const map=paint(1024,184,(ctx,w,h)=>{
-    ctx.fillStyle=new T.Color(color).getStyle();ctx.fillRect(0,0,w,h);
-    ctx.lineWidth=4;ctx.strokeStyle='#e8b971';ctx.strokeRect(9,9,w-18,h-18);
-    ctx.fillStyle='#ffebbd';ctx.font='bold 101px serif';ctx.textAlign='center';
-    ctx.fillText(r.title.split('').join(' '),w/2,126,w-36);
-  });
-  const m=new T.Mesh(new T.PlaneGeometry(2.47,.445),new T.MeshBasicMaterial({map}));
-  const [x,z]=r.point(0,r.d/2+.413);
-  m.position.set(x,r.y+top,z);m.rotation.y=r.yaw;k.scene.add(m);
-  k.box(wood,0,top,r.d/2+.294,2.55,.52,.227);
-}
-
 function hall(k,c,r){
   const {h,form:f,gate:v}=r,w=r.w/2,d=r.d/2;
-  const old=!c.band,med=c.id==='medieval',gothic=has('abbey cathedral tower belfry fortress citadel',f);
+  const old=!c.band,med=c.id==='medieval',gothic=med&&has('abbey cathedral tower belfry',f);
   const glass=has('glass prism polar vault video broadcast',f);
   const rich=has('dome opera palazzo basilica rotunda salon palace foyer throne disco',f);
   const rustic=has('chalet lodge workshop atelier cabin tavern market loft mail scriptorium',f);
   const industrial=has('fly warehouse garage plant factory rig cellar lab garage press workshop brick',f);
   const flat=has('court roof jungle dune',f);
-  const trim=med?0xb99270:old||rich?gold:c.flower;
-  const wall=rustic?0x986350:glass?0x24425b:industrial?0x70414a:rich?0xe8ccae:c.stone;
-  const accent=rustic?wood:industrial?0x282632:c.roof;
-  const frame=med?0x605063:accent;
+  const {trim,wall,second:accent,ink:frame}=r.venue;
   const front=r.open?2.85:gothic?3.4:2.94;
-  const lintel=front+(gothic?.83:0);
+  const lintel=gothic?4.23:f==='opera'?4.22:c.id==='renaissance'?3.54:front;
   const ceiling=flat?.0:h;
   // Inlaid floor, plinth, rear wall. The same footprint is used for the collision shell.
   k.box(frame,0,.008,0,w*2,.072,d*2);
   for(let i=0;i<18;i++){
     const z=d*((i+.5)/9-1);
-    k.box(shade(rustic?0x995b3d:rich?0xe8c6a1:old?0xb39a96:0x856366,.85+.24*k.random()),0,.043,z,w*2-.03,.014,d/9-.01);
+    k.box(shade(c.band&&!rustic?accent:rustic?0x995b3d:rich?0xe8c6a1:old?0xb39a96:0x856366,.85+.24*k.random()),0,.043,z,w*2-.03,.014,d/9-.01);
   }
-  if(!r.open){
+  if(!r.open&&old&&!rustic){
     k.box(c.silk,0,.055,0,v*1.22,.01,d*1.99);
     for(const s of [-1,1])for(const t of [.51,.57])k.box(trim,s*v*t,.063,0,.023,.005,d*1.96);
   }
@@ -111,12 +95,12 @@ function hall(k,c,r){
         k.box(accent,w*s-a*.134,.38,0,.1,.71,d*2);
         k.box(trim,w*s-a*.141,.762,0,.14,.061,d*2);
       }
-      // Recessed lights, glazing bars and surrounds on both sides of the street wall.
-      for(const a of [-1,1])k.at((w+v)*s/2,1.76,d+a*.14,a>0?0:Math.PI,()=>{
+      // Interior reveals sit behind the venue's street-facing joinery.
+      k.at((w+v)*s/2,1.76,d-.14,Math.PI,()=>{
         const wide=glass||industrial?1.42:.91;
         k.box(frame,0,0,0,wide+.21,1.96,.13);
         for(let j=-1;j<=1;j++)for(let q=-2;q<=2;q++){
-          const col=gothic?[0xe69476,0xc792cf,0xffcd8d][(q+j+3)%3]:glass?c.flower:lit;
+          const col=gothic?[0xe69476,0xc792cf,0xffcd8d][(q+j+3)%3]:c.band?r.venue.light:lit;
           k.box(col,j*wide/3,q*.341,.082,wide/3-.037,.303,.047,0,0,0,true);
         }
         k.box(trim,0,-.981,.073,wide+.35,.13,.33);
@@ -132,20 +116,14 @@ function hall(k,c,r){
         if(!r.open){
           k.box(frame,x,h*.5,z,.13,h,.28);
           k.box(trim,x-s*.1,h*.64,z,.077,.67,.182);
-          lantern(k,x-s*.32,2.27,z,.59);
+          if(med)lantern(k,x-s*.32,2.27,z,.59);
         }
       }
     }
     const x=(r.open?w-.21:v+.052)*s;
-    if(!flat){
-      k.pole(wall,x,front/2,d+.124,.157,front);
+    if(r.open&&!flat){
+      k.pole(accent,x,front/2,d+.124,.157,front);
       for(const y of [.16,front-.14])k.pole(trim,x,y,d+.126,.217,.14);
-      lantern(k,x+s*.15,2.5,d+.51,.74);
-      k.rod(frame,x,2.89,d,x+s*.15,2.89,d+.56,.033);
-    }
-    if(industrial||rustic){
-      for(let j=0;j<8;j++)k.box(shade(frame,.81),s*(w+v)/2,.125+j*.36,d+.142,w-v,.021,.018);
-      k.rod(frame,s*(v+.08),h-.14,d+.19,s*w,3.02,d+.19,.094);
     }
     if(gothic){
       k.at((w-.31)*s,0,d-.397,0,()=>spire(k,frame,h+(f==='cathedral'?4.24:1.31),.562,c));
@@ -160,22 +138,26 @@ function hall(k,c,r){
   if(gothic){
     rib(k,0,front-.47,d+.24,v+.06,1.41,trim,.237,true);
     rib(k,0,front-.47,d+.222,v+.27,1.63,frame,.19,true);
-    rose(k,0,h-.89,d+.176,.72,c.flower);
+    if(f!=='belfry')rose(k,0,h-.89,d+.176,.72,c.flower);
     if(f==='cathedral'||f==='abbey')rose(k,0,h-1.73,-d+.16,1.47,c.flower);
     k.box(frame,0,h+.16,0,w*2+.35,.15,d*2+.49);
     for(const s of [-1,1])k.box(c.roof,s*w*.51,h+1.35,0,w*1.209,.225,2*d+.56,0,0,-s*.53);
     for(let j=0;j<16;j++)k.box(wall,0,h+.127+j*.149,d,Math.max(.12,(16-j)*w/8),.167,.304);
   }else if(rich||f==='observatory'){
+    const drum=f==='dome'?h+1.23:h;
     k.geos.cupola??=new T.SphereGeometry(.5,36,13,0,TAU,0,Math.PI/2);
-    k.put('cupola',f==='observatory'?0x5f7f91:c.roof,0,h+.166,0,6,5.47,6);
-    for(let i=0;i<16;i++)k.at(0,h+.133,0,TAU*i/16,()=>{
+    k.put('cupola',f==='observatory'?0x5f7f91:c.roof,0,drum+.166,0,6,5.47,6);
+    for(let i=0;i<16;i++)k.at(0,drum+.133,0,TAU*i/16,()=>{
       for(let n=0;n<9;n++){
         const a=(n+.5)*Math.PI/18;
         k.box(trim,0,2.75*Math.sin(a),3.01*Math.cos(a),.052,.537,.072,-a);
       }
     });
-    k.pole(gold,0,h+3.09,0,.074,.62);
+    k.pole(gold,0,drum+3.09,0,.074,.62);
     for(let i=-5;i<=5;i++)k.pole(trim,i*.63,h-.36,d+.14,.105,.68);
+  }else if(c.id==='blues'||(c.id==='romantic'&&(f==='lodge'||f==='chalet'))){
+    const rise=c.id==='blues'?1.656:2.194;
+    for(const s of [-1,1])k.box(accent,s*w*.524,h+rise*.48,0,Math.hypot(w*1.061,rise),.167,d*2+.85,0,0,-s*Math.atan(rise/w));
   }else if(rustic||f==='tent'||f==='market'){
     for(const s of [-1,1])k.box(accent,0,h+.824,s*d*.524,2*w+.51,.18,1.176*d,.41*s);
     k.box(frame,-w*.6,h+1.06,-1,.71,2.11,.68);
@@ -183,16 +165,7 @@ function hall(k,c,r){
     for(let i=-2;i<=2;i++)k.box(i===0?trim:frame,0,h+.13*i,d+.19,2*w+.35,.07,.24,0,0,0,i===0&&!old);
     if(glass||industrial)for(let i=-4;i<=4;i++)k.box(accent,i*.91,h+.48,0,.143,.963,d*2+.24);
   }
-  if(['diner','balcony','tavern','shop','market','cafe','mail','pergola','press'].includes(f)){
-    for(let i=0;i<17;i++)k.box(i%2?0xffddb1:c.silk,(i-8)*w/8.5,h-.87,d+.53,w/8.5,.11,1.37,.29);
-  }
-  if(!flat){
-    for(let i=-2;i<=2;i++){
-      k.pole(bronze,i*.55,h-.46,.07,.016,.96);
-      lantern(k,i*.55,h-1.04,.07,.62);
-    }
-    sign(k,r,frame,front+.012);
-  }
+
 }
 
 export function festival(k,c){

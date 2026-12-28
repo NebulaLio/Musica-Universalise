@@ -40,6 +40,7 @@ export function hud(visit,c){
       <div class="city-tools">
         <button class="city-weather" title="切換天氣" aria-label="切換天氣">${icon('sun')}<b></b></button>
         <button class="city-music" aria-label="城市配樂" aria-pressed="false">${icon('notes')}<span>開啟聲音</span></button>
+        <button class="city-ear" aria-haspopup="dialog" aria-label="聽辨室" title="試奏與聽辨（L）">${MusicLab.wave}<span>聽辨室</span></button>
         <button class="city-journal" aria-label="地點手記">${icon('book')}<span>手記</span></button>
         <button class="city-nav" aria-label="城市地圖" aria-expanded="false">${icon('map')}<span>地圖</span></button>
       </div>
@@ -58,6 +59,7 @@ export function hud(visit,c){
       <div class="city-detail">
         <small></small><strong></strong><div></div>
         <button class="city-act"></button>
+        <button class="city-lesson" aria-haspopup="dialog">${MusicLab.wave} 試玩 · ${MusicLab.topics[c.id]}</button>
       </div>
       <div class="city-map">
         <small>步行地圖　 /　${c.name}</small>

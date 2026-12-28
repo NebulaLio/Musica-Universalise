@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {cabinet,exhibit} from './exhibits.js';
 import {dark,bronze,gold,lit,wood,shade,V} from './kit.js';
 import {TAU} from './plan.js';
 const ink=0x20182a,cream=0xf5d7a0;
@@ -97,6 +98,7 @@ export function furnish(k,c,r,effects){
   const stop=(x,z,width,depth)=>r.block(x,z,width,depth);
   const is=list=>list.split(' ').includes(f);
   const med=c.id==='medieval',t=c.flower;
+  exhibit(k,r,back);
   if(med||['garden','palace'].includes(c.style)||is('lilies roses falls')){
     for(const s of [-1,1]){
       plants(k,s*(w-.78),d+.53,t,36);
@@ -173,7 +175,7 @@ export function furnish(k,c,r,effects){
         k.ball(0x474453,x,v,back+.36,.798,.798,.126);
         k.ball(ink,x,v,back+.409,.328,.328,.11);
       }else if(f==='cabinets'){
-        k.box(ribbon[j+2],x,1.55,back+.364,.91,.727,.074,0,0,0,true);
+        cabinet(k,r,x,back+.395,j+2,ribbon[j+2]);
         k.box(dark,x,1.07,back+.57,1.079,.083,.614);
         k.pole(gold,x-.23,1.219,back+.637,.035,.233);
         k.ball(t,x-.23,1.344,back+.637,.138);

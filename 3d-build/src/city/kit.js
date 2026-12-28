@@ -15,7 +15,8 @@ export const V=(x,y,z)=>new T.Vector3(x,y,z);
 const obj=new T.Object3D(),up=V(0,1,0),axis=V(),color=new T.Color();
 const identity =new T.Matrix4();
 
-// One draw per primitive and material, including articulated crowds.
+// Batch articulated crowds by material. Split the heaviest static batches
+// into neighbourhoods so the GPU can skip the other side of the city.
 export class Kit{
   constructor(scene,seed,dynamic=false){
     this.scene=scene;
@@ -69,9 +70,9 @@ export class Kit{
   pole(c,x,y,z,r,h,bright=false){this.put('pole',c,x,y,z,r*2,h,r*2,0,0,0,bright);}
   ball(c,x,y,z,w,h=w,d=w,bright=false){this.put('ball',c,x,y,z,w,h,d,0,0,0,bright);}
   dot(c,x,y,z,w,h=w,d=w,bright=false){this.put('orb',c,x,y,z,w,h,d,0,0,0,bright);}
-  rod(c,x,y,z,a,b,q,r,bright=false){
+  rod(c,x,y,z,a,b,q,r,bright=false,type='pole'){
     axis.set(a-x,b-y,q-z);
-    this.put('pole',c,(x+a)/2,(y+b)/2,(z+q)/2,r*2,axis.length(),r*2,null,0,0,bright);
+    this.put(type,c,(x+a)/2,(y+b)/2,(z+q)/2,r*2,axis.length(),r*2,null,0,0,bright);
   }
   hoop(c,x,y,z,r,flat=false,bright=false,thin=false){
     this.put(thin?'ring':'hoop',c,x,y,z,r,r,r,flat?TAU/4:0,0,0,bright);
@@ -80,11 +81,35 @@ export class Kit{
     const p=V(x,y,z).applyMatrix4(this.root);
     this.glows.push(p.x,p.y,p.z,w);
   }
+  partition(b){
+    const geometry=this.geos[b.type];
+    const triangles=(geometry.index?.count||geometry.attributes.position.count)/3;
+    if(this.dynamic||b.bright||b.count*triangles<54000)return false;
+    const cells=new Map(),size=41;
+    for(const entry of b.items){
+      const p=entry[0].elements;
+      const key=Math.round(p[12]/size)+Math.round(p[14]/size)*1024;
+      if(!cells.has(key))cells.set(key,[]);
+      cells.get(key).push(entry);
+    }
+    if(cells.size===1)return false;
+    const material=b.type==='spray'?this.spray:b.type==='contact'?this.contact:geometry.attributes.color?this.varnish:this.solid;
+    for(const items of cells.values()){
+      const mesh=new T.InstancedMesh(geometry,material,items.length);
+      mesh.castShadow=b.type!=='contact';mesh.receiveShadow=true;
+      items.forEach(([matrix,tint],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,tint)});
+      mesh.computeBoundingSphere();
+      this.scene.add(mesh);
+    }
+    b.items=null;b.count=0;
+    return true;
+  }
   finish(){
     for(const b of Object.values(this.bins)){
+      if(this.partition(b))continue;
       if(!b.mesh){
         const m=b.mesh=new T.InstancedMesh(this.geos[b.type],b.type==='spray'?this.spray:b.type==='contact'?this.contact:b.bright?this.lamp:this.geos[b.type].attributes.color?this.varnish:this.solid,b.count+(this.dynamic?400:0));
-        m.frustumCulled=false;
+        m.frustumCulled=!this.dynamic;
         m.castShadow=(!this.dynamic||this.castActors)&&!b.bright&&b.type!=='contact';
         m.receiveShadow=!b.bright;
         if(this.dynamic)m.instanceMatrix.setUsage(T.DynamicDrawUsage);

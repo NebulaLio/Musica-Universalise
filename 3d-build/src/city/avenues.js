@@ -1,12 +1,13 @@
+import {lantern} from './streets.js';
 import {TAU} from './plan.js';
 import {gold,lit,bronze,wood,dark,shade} from './kit.js';
-import {lantern,tree} from './streets.js';
+
 
 // Outdoor companions to the buildings. Keep the middle and both ends of
 // the promenade clear for pedestrians and the approach to the entrance.
 const ink=0x20192b;
 export function avenue(k,c,r){
-  const {id,flower:t}=c,{form,site,fixture}=r;
+  const {id,flower:t}=c,{form,site}=r;
   const d=r.d/2,w=r.w/2,side=[-1,1],h=r.h;
   const has=list=>list.split(' ').includes(form);
   function rail(x,y,z,width){
@@ -114,13 +115,13 @@ export function avenue(k,c,r){
     }
     for(let j=0;j<3;j++)lampString(-3.93,(j-1)*d*.79,h-.34,7.86,17);
   }
-  if(has('palazzo balcony hotel shop station diner tavern ship')||id==='jazz'){
+  if(has('palazzo balcony hotel ship')){
     const y=h-.44;
     k.box(c.roof,0,y,d+.579,w*2+.29,.214,1.57);
     rail(0,y+.121,d+1.227,w*2);
     for(let j=-3;j<=3;j++){
       k.box(wood,j*1.07,y-.21,d+.31,.101,.112,1.13,.48);
-      if(form==='balcony'||id==='jazz'){
+      if(form==='balcony'){
         k.box(bronze,j*1.07,y+.174,d+1.118,.78,.288,.362);
         for(let n=0;n<15;n++)k.dot(n%2?t:c.leaves,j*1.07+k.random()*.82-.41,y+.127+k.random()*.5,d+1.28,.219,.312,.238);
       }
@@ -134,17 +135,7 @@ export function avenue(k,c,r){
       k.box(c.roof,0,h+3.115,0,w*2+.58,.324,2*d+.77);
     }
   }
-  if(has('diner garage')){
-    for(const s of side){
-      const x=s*2.65;
-      for(let j=0;j<5;j++){
-        k.box(j%2?cream:0xce344a,x,1.235+j*.271,d+.222,1.971,.212,.14);
-      }
-      k.hoop(0xff392d,x,1.921,d+.329,1.032,false,true);
-    }
-    for(let i=-3;i<=3;i++)k.box(i%2?cream:0xe72645,0,h+.122+i*.144,d+.239,w*2+.449,.076,.24,0,0,0,true);
-  }
-  if(has('chalet lodge cabin dock ship market')){
+  if(has('chalet lodge cabin ship')){
     for(const s of side){
       for(let i=0;i<17;i++)k.rod(shade(wood,.735+.22*k.random()),s*(w-.274),.23+i*.204,-d,s*(w-.274),.23+i*.204,d+.173,.116);
       for(let j=0;j<3;j++){
@@ -154,35 +145,13 @@ export function avenue(k,c,r){
       }
       r.block(s*3,d+.52,1.52,.505);
     }
-    lampString(-w,d+.96,3.54,w*2,23);
-  }
-  if(has('arena stands warehouse factory rig disco plant broadcast vault arcade video boulevard glass prism')){
-    for(const s of side){
-      rig(s*3.87,d+.263,h+1.45);
-      for(let j=0;j<6;j++){
-        k.box(j%2?c.silk:t,s*(w-.403-j*.222),1.597,d+.31,.117,2.19+.541*Math.sin(j*1.44),.078,0,0,0,true);
-      }
-    }
-    for(let j=0;j<4;j++){
-      const z=d-.53*j;
-      k.rod(t,-w,h+.198,z,w,h+.198,z,.03,true);
-      if(has('arcade disco vault arena'))k.hoop(t,0,2.575,z,2.91-j*.071,false,true);
-    }
+    if(form==='ship')lampString(-w,d+.96,3.54,w*2,23);
   }
   if(has('dune roof court')){
     for(const s of side)rig(s*3.32,-d+.057,4.91);
     lampString(-3.32,-d+.057,4.91,6.67,12);
   }
-  if(id==='film'||id==='baroque'||id==='classical'||id==='pop'){
-    for(const s of side)for(let j=0;j<14;j++){
-      const x=s*(r.gate+.427);
-      k.ball(j%3?lit:t,x,.24+j*.204,d+.302,.094,.094,.094,true);
-      if(!(j%3))k.glow(x,.24+j*.204,d+.341,.41);
-    }
-  }
-  if(id==='blues'||id==='jazz'||id==='pop'||id==='soul'||id==='vinyl'||id==='cassette'||id==='radio'){
-    lampString(-w,d+.65,h-.337,w*2,20);
-  }
+
 }
 const cream=0xffdbab;
 

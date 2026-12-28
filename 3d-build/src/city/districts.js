@@ -1,3 +1,4 @@
+import {section} from './venues.js';
 // Architecture, principal fixture, resident's work and supporting musician.
 // The index follows districtFor so map travel, music and the journal stay paired.
 const book={
@@ -29,7 +30,8 @@ export function buildings(id,sites){
     const [form,fixture,job,partner]=slot.split(':');
     const [x,z]=sites[i],open=outdoor.includes(form);
     const w=8+(open?.4:i%3*.26),d=open?5.9:6.6+(i%2)*.52;
-    return {x,z:z-1.39,w,d,h:tall.includes(form)?5.84:open?3.6:4.1+(i%3)*.31,site:i,form,fixture,job,partner,open,
-      title:districtFor(id,i).name,gate:open?2.96:form==='abbey'||form==='cathedral'?1.95:1.49};
+    const venue=section(id,form,i,open,tall.includes(form));
+    return {x,z:z-1.39,w,d,h:venue.h,site:i,form,fixture,job,partner,open,
+      title:districtFor(id,i).name,gate:venue.gate,venue};
   });
 }

@@ -47,7 +47,10 @@
           <p></p>
         </div>
         <div class="atlas-audio"><div data-world-audio></div></div>
-        <button type="button" class="atlas-visit"><span></span><i>↗</i></button>
+        <div class="atlas-actions">
+          <button type="button" class="atlas-visit"><span></span><i>↗</i></button>
+          <button type="button" class="atlas-ear" aria-haspopup="dialog"></button>
+        </div>
         <button type="button" class="atlas-enter"><span></span><i>→</i></button>
       </section>
     </div>`;
@@ -71,11 +74,30 @@
       this.buttons.forEach((button,i)=>{
         const world=worlds[i];
         button.style.setProperty('--globe','url("assets/planets/'+world.id+'.webp")');
-        button.setAttribute('aria-label',world.name+' · '+world.years+'，探索六個地點');
         button.setAttribute('aria-haspopup','dialog');
         button.dataset.ring=world.planet.ring;
       });
       this.district=new DistrictVisit(this);
+      this.find('.atlas-ear').onclick=()=>{
+        this.cancelFlight();
+        MusicLab.open(this);
+      };
+      const markProgress=()=>{
+        let total=0;
+        this.buttons.forEach((button,i)=>{
+          const world=this.worlds[i],done=MusicLab.earned(world.id);
+          total+=Number(done);
+          button.classList.toggle('has-ear-star',done);
+          button.setAttribute('aria-label',world.name+' · '+world.years+'，探索六個地點，試玩'+MusicLab.topics[world.id]+(done?'，聽辨已完成':''));
+        });
+        const count=document.querySelector('[data-star-count]');
+        if(count)count.textContent=total+'/7';
+        this.listenButton();
+      };
+      markProgress();
+      document.addEventListener('musica:stamp',markProgress);
+      window.addEventListener('pageshow',markProgress);
+      window.addEventListener('storage',markProgress);
       this.find('.atlas-back').onclick=()=>this.close();
       const [prev,next]=this.el.querySelectorAll('nav button');
       prev.onclick=()=>this.switch(-1);
@@ -101,6 +123,21 @@
         else this.seek(this.active+dir);
       };
       this.bindRotation();
+      const params=new URLSearchParams(location.search);
+      const destination=this.worlds.findIndex(w=>w.id===params.get('planet'));
+      if(destination!==-1){
+        const number=Number(params.get('site'));
+        const site=Number.isInteger(number)&&number>=1&&number<=6?number-1:0;
+        // Wait for the deferred city script and the universe's intro controls.
+        // Arrival is silent. Only a gesture on the planet starts a practice.
+        const arrive=()=>{
+          if(this.el.open)return;
+          if(!document.body.classList.contains('is-ready'))document.querySelector('.intro__skip')?.click();
+          this.open(destination,site);
+        };
+        if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',arrive,{once:true});
+        else requestAnimationFrame(arrive);
+      }
     }
 
     bindRotation() {
@@ -284,6 +321,7 @@
       this.find('.atlas-title h2').textContent=world.name;
       this.find('.atlas-title p').textContent=world.years;
       PlanetRenderer.show(world,this.sphere);
+      this.listenButton();
       this.makeNodes();
       this.project(savedAngle??(site>=3?Math.PI:0));
       if(this.nodes[site].hidden) this.project(this.coords[site][0]);
@@ -292,6 +330,13 @@
         planet:world.id,index:site%3,accent:world.accent,secondary:world.planet.c1});
       this.active=-1;
       this.select(site);
+    }
+    listenButton(){
+      if(!this.world)return;
+      const id=this.world.id,button=this.find('.atlas-ear');
+      const done=MusicLab.earned(id);
+      button.innerHTML=MusicLab.wave+'<span>試玩 · '+MusicLab.topics[id]+'</span>'+(done?'<i class="stamp" aria-hidden="true">✦</i>':'');
+      button.setAttribute('aria-label','試玩'+MusicLab.topics[id]+'，開啟聽辨室'+(done?'，已獲星章':''));
     }
     makeNodes() {
       const tilt=PlanetRenderer.tilt(this.world.id);
@@ -375,6 +420,7 @@
     }
 
     close(entering=false) {
+      MusicLab.release(this);
       if(this.closing || !this.el.open) return;
       this.cancelFlight();
       cancelAnimationFrame(this.spin);

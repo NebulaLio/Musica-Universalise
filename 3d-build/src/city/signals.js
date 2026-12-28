@@ -58,7 +58,7 @@ export function signals(scene,c,beat){
     front.visible=pulse>0&&!reduced;
     if(front.visible){
       const {x,z}=leads[i];
-      front.position.set(x,c.level(z)+.093,z);
+      front.position.set(x,c.height(x,z)+.093,z);
       front.scale.setScalar(.52+((1-pulse)*14)%4);
       front.material.opacity=.79*pulse;
     }

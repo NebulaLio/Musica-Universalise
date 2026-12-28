@@ -6,7 +6,7 @@ import {random,clamp} from './plan.js';
 const skyFrag=`
 uniform float clock, night, rain, mist;
 uniform sampler2D grain;
-uniform vec3 zenith;
+uniform vec3 zenith, horizon;
 varying vec3 ray;
 float noise(vec2 p){return texture2D(grain,p/256.).r;}
 float cloud(vec2 p){
@@ -21,9 +21,9 @@ void main(){
   float sun=length(v-s);
   float h=max(0.,v.y);
   float haze=exp(-h*5.);
-  vec3 air=mix(zenith*.74,vec3(1.,.68,.61),pow(haze,.62));
+  vec3 air=mix(zenith*.88,horizon,pow(haze,.62));
   air+=vec3(.6,.35,.1)*exp(-sun*3.4);
-  vec3 dark=mix(vec3(.055,.052,.18),vec3(.48,.41,.63),haze);
+  vec3 dark=mix(.15*zenith+vec3(.026,.024,.082),.42*horizon+.282*zenith,haze);
   float stars=noise(v.xy*329.+v.z*23.);
   dark+=smoothstep(.935,1.,stars)*smoothstep(.04,.48,h);
   vec3 col=mix(air,dark,night);
@@ -48,7 +48,17 @@ export function atmosphere(scene,city,renderer){
   const tex=new T.DataTexture(Uint8Array.from({length:256*256},()=>rand()*256),256,256,T.RedFormat);
   tex.wrapS=tex.wrapT=T.RepeatWrapping;
   tex.minFilter=tex.magFilter=T.LinearFilter;tex.needsUpdate=true;
-  const u={clock:{value:0},grain:{value:tex},zenith:{value:new T.Color(city.sky).convertLinearToSRGB()},
+  // A palette per skyline. Use the horizon tint for the fog too, so the
+  // silhouette of the far hills stays continuous with the sky.
+  const sunset={
+    medieval:0xffbb8f,renaissance:0xffc4a0,baroque:0xe6897d,classical:0xffebc2,romantic:0xf8abb1,
+    modern:0xb4eee1,contemporary:0xffb198,blues:0xff8f67,jazz:0xffa781,rock:0xff725c,
+    soul:0xff9e44,hiphop:0xfce19c,electronic:0x76d8ff,pop:0xffb4d5,
+    vinyl:0xffca80,radio:0x98d9ce,cassette:0xfab295,tv:0x88afff,film:0xe19984,
+    game:0x6bddb5,internet:0xcd8dff
+  };
+  const horizon=new T.Color(sunset[city.id]);
+  const u={clock:{value:0},grain:{value:tex},horizon:{value:horizon.clone().convertLinearToSRGB()},zenith:{value:new T.Color(city.sky).convertLinearToSRGB()},
     rain:{value:0},night:{value:0},mist:{value:0}};
   const sky=new T.Mesh(new T.SphereGeometry(245,32,18),new T.ShaderMaterial({
     uniforms:u,vertexShader:`varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -87,8 +97,9 @@ export function atmosphere(scene,city,renderer){
   shower.frustumCulled=false;
   scene.add(shower);
   flakes.frustumCulled=false;scene.add(flakes);
-  const pastel=new T.Color(0xffcfb6),blue=new T.Color(0x69629a),wet=new T.Color(0xb7bbcf),fog=new T.Color(0xe1d9d3);
-  const red=new T.Color(0xffdebe),cool=new T.Color(0xafbbff);
+  const pastel=horizon.clone().lerp(new T.Color(0xffefda),.36),blue=new T.Color(0x69629a).lerp(horizon,.11),wet=new T.Color(0xb7bbcf),fog=new T.Color(0xe1d9d3);
+  const red=new T.Color(0xffdebe).lerp(horizon,.35),cool=new T.Color(0xafbbff).lerp(horizon,.145);
+  const moon=new T.Color(0x635b96);
   let rain=0,mist=0,night=0;
   const names=['晚霞','星夜','雲霧',snow?'飄雪':'細雨'];
   function update(dt,t,cam,weather,reduced,indoors){
@@ -104,7 +115,7 @@ export function atmosphere(scene,city,renderer){
     }
     u.clock.value=t;u.night.value=night;u.rain.value=rain;u.mist.value=mist;
     ambient.color.set(0xffebff).lerp(cool,night);
-    ambient.intensity=1.55-night*.61;
+    ambient.intensity=1.55-night*.39;
     sun.color.copy(red).lerp(cool,night);
     sun.intensity=2.25-1.72*night-1.65*rain-1.18*mist;
     scene.fog.color.copy(pastel).lerp(blue,night).lerp(wet,rain).lerp(fog,mist);
@@ -115,7 +126,7 @@ export function atmosphere(scene,city,renderer){
       if(city.id==='medieval'){
         scene.fog.density=.0078+mist*.027+rain*.009;
         ambient.intensity=1.57-.31*night;
-        scene.fog.color.set(0xffc492).lerp(new T.Color(0x635b96),night).lerp(fog,mist);
+        scene.fog.color.set(0xffc492).lerp(moon,night).lerp(fog,mist);
       }
     }
     if(valley){

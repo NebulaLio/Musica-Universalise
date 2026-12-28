@@ -1,0 +1,234 @@
+/* Music lab · shared between the three maps. Keep both city and music routes visible. */
+.planet.has-ear-star .planet__name::after {content:"✦";color:#ffda8d;position:absolute;letter-spacing:0;margin-left:.2em;font-size:.8em;text-shadow:0 0 .75em #ffe7a280}
+.atlas-actions {display:grid;grid-template-columns:.89fr 1.31fr;gap:9px;margin-top:16px}
+.atlas .atlas-actions button {
+  margin:0;min-width:0;gap:.4em;padding:.82em .89em;letter-spacing:.08em;
+  display:flex;align-items:center;justify-content:space-between;font-family:var(--sans);
+}
+.atlas .atlas-actions .atlas-ear {
+  color:var(--light);border:1px solid color-mix(in srgb,var(--light) 50%,transparent);
+  background:color-mix(in srgb,var(--light) 9%,#0c0d1f);font-size:clamp(14px,.79vw,32px);
+  justify-content:center;transition:color .2s,background .2s;
+}
+.atlas-ear svg,.ear-room svg {display:block;width:1.34em;height:1.34em;flex:none}
+.atlas-ear .stamp {color:#ffe0a1}
+.atlas .atlas-actions .atlas-ear:hover {background:#302d40;color:#fff}
+.atlas-actions .atlas-visit:hover {background:#ffeed1}
+.atlas-actions :is(button,input):focus-visible {outline:2px solid var(--light);outline-offset:3px}
+.visit .city-ui .city-ear {border-color:#ffda91af;color:#ffe2a9;background:#23202dde}
+.visit .city-ui .city-lesson {width:100%;justify-content:center;margin-top:.75em;border-color:#ebcca755}
+.visit .city-ui .city-ear.earned svg {fill:#ffd098}
+.visit .city-ui.ear-muted {opacity:0;pointer-events:none}
+@media(max-height:840px),(max-width:900px){
+  .atlas-actions {margin-top:8px}
+  .atlas .atlas-actions button {padding:.62em .76em;font-size:14px}
+}
+@media(max-width:840px),(max-aspect-ratio:1/1){
+  .atlas .atlas-place {display:grid;grid-template-columns:minmax(0,1fr)}
+  .atlas-actions {grid-row:2;margin:12px 0 0}
+  .atlas .atlas-actions button {min-height:44px}
+}
+@media(max-width:840px) and (max-height:740px){
+  .atlas-actions {grid-row:1;margin:0 0 12px}
+}
+@media(max-width:390px){
+  .atlas .atlas-actions button {padding:.61em .51em;letter-spacing:.035em;font-size:13px}
+}
+@media(max-height:520px){.atlas .atlas-actions button {padding-block:.37em}}
+@media(max-width:600px){.city-ui .city-ear span {display:inline}}
+@media(max-width:380px){.city-ui .city-weather b {display:none}}
+@media(max-width:340px){.city-ui .city-ear span {display:none}}
+
+.ear-room {
+  --paper:#f8f3e7;
+  --ink:#0f1020;
+  --ice:color-mix(in srgb,var(--ear-tone) 68%,#fff);
+  --ash:#bdc0cf;
+  --gold:#f6d699;
+  --edge:#eff3ff26;
+  --gutter:1.75em;
+  position:fixed;inset:0 max(3.5vw,22px) 0 auto;
+  width:min(32em,96vw);max-width:none;max-height:94dvh;margin:auto 0;
+  padding:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
+  scrollbar-color:var(--edge) transparent;
+  background:radial-gradient(ellipse 115% 54% at 97% -9%,color-mix(in srgb,var(--ear-tone) 14%,transparent),transparent),
+    linear-gradient(142deg,#171925fa,#0b0e1cfb);
+  border:1px solid color-mix(in srgb,var(--ice) 32%,#191825);
+  border-radius:1em;color:var(--paper);color-scheme:dark;
+  box-shadow:0 1em 5em #02030ebd;
+  font:clamp(15px,1.09vw,34px)/1.55 var(--sans,system-ui,sans-serif);letter-spacing:.045em;
+  text-align:left;text-shadow:none;cursor:auto;isolation:isolate;
+}
+.ear-room::backdrop {background:linear-gradient(90deg,#06061324,#07081783 64%,#080719ad)}
+.ear-room [hidden]{display:none!important}
+.ear-room :is(button,input) {margin:0;padding:0;cursor:pointer;pointer-events:auto;touch-action:manipulation}
+.ear-room button {
+  appearance:none;color:inherit;background:none;border:0;font:inherit;letter-spacing:inherit;
+  display:flex;align-items:center;justify-content:center;gap:.55em;
+  min-height:2.7em;border-radius:.4em;
+}
+.ear-room button:disabled {opacity:.52;cursor:default}
+.ear-room button:focus-visible,.ear-room input:focus-visible {outline:2px solid var(--ice);outline-offset:2px}
+.ear-room button:hover:not(:disabled){filter:brightness(1.16)}
+.ear-room button:active:not(:disabled){transform:translateY(1px)}
+.ear-top,.ear-locator,.ear-stars,.ear-caption,.ear-deck,.ear-level,.ear-room footer,.ear-param,.ear-steps {
+  display:flex;align-items:center;
+}
+.ear-top {position:sticky;top:0;z-index:1;gap:.72em;padding:.5em calc(var(--gutter) - .6em) .5em var(--gutter);border-bottom:1px solid var(--edge);background:#141624f7}
+.ear-locator {gap:.68em;min-width:0;color:var(--ice);font-size:.88em;letter-spacing:.09em}
+.ear-locator span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ear-top .ear-link {min-width:2.36em;margin-left:auto;font-size:.94em;min-height:2.36em;color:var(--ash)}
+.ear-top .ear-link:hover {color:var(--ice);background:#ffffff10}
+.ear-copy {font-size:.84em;position:sticky;top:4.55em;z-index:1;color:var(--ice);padding:.72em var(--gutter);background:#202233;text-align:center}
+.ear-copy input {display:block;width:100%;font:1em var(--mono,monospace);margin:.5em 0}
+.ear-stars {color:var(--gold);gap:.36em;font:500 .8em var(--mono,monospace);white-space:nowrap}
+.ear-stars.is-gold svg,.ear-solved .ear-stars svg {fill:var(--gold)}
+.ear-top .ear-close {min-width:1.78em;min-height:1.78em;font:400 1.5em/1 system-ui;color:var(--ash)}
+.ear-top .ear-close:hover{background:#ffffff0a}
+.ear-content {padding:1.42em var(--gutter) 1.55em}
+.ear-mode {color:var(--ice);font-size:.81em;letter-spacing:.19em}
+.ear-room h2 {
+  font:500 1.9em/1.33 var(--serif,"PMingLiU",serif);letter-spacing:.115em;color:var(--paper);
+  margin:.22em 0 .26em;
+}
+.ear-room p {font:inherit;line-height:1.75;color:#dedee7;margin:0;max-width:none}
+.ear-task {min-height:2.46em}
+.ear-stage {
+  margin:1em 0 .94em;border:1px solid var(--edge);border-radius:.64em;padding:.87em 1.03em .76em;
+  background:linear-gradient(119deg,color-mix(in srgb,var(--ear-tone) 5%,#0b0e1a),#0a0d19);
+}
+.ear-caption {justify-content:space-between;gap:.5em;color:var(--ice);font-size:.79em;letter-spacing:.13em}
+.ear-speed,.ear-time {color:var(--ash);font:500 .84em var(--mono,monospace);letter-spacing:.026em}
+.ear-speed {font-size:1.02em}
+.ear-room canvas.ear-chart {display:block;position:static;width:100%;height:7.2em;margin:.5em 0 .16em;pointer-events:none}
+.ear-room input[type=range]{
+  --at:0%;display:block;appearance:none;flex:1;min-width:0;width:100%;height:1.5em;
+  border:0;border-radius:.2em;background:linear-gradient(90deg,var(--ice) var(--at),#fff3 var(--at)) center / 100% .18em no-repeat;
+  font:inherit;accent-color:var(--ice);touch-action:pan-y;
+}
+.ear-room input[type=range]::-webkit-slider-thumb{appearance:none;width:.87em;height:.87em;background:var(--ice);border-radius:50%;border:1px solid #fff6}
+.ear-room input[type=range]::-moz-range-thumb{width:.87em;height:.87em;background:var(--ice);border-radius:50%;border:1px solid #fff6}
+.ear-deck {gap:.7em;margin-top:.21em}
+.ear-deck .ear-play {width:2.6em;height:2.6em;min-height:2.6em;border-radius:50%;background:var(--ice);color:var(--ink)}
+.ear-again {width:2.11em;color:var(--ash)}
+.ear-level {width:29%;min-width:5.1em;gap:.62em;margin-left:auto;color:var(--ash)}
+.ear-level input[type=range]{--at:66%}
+.ear-level svg,.ear-again svg {width:1.24em;height:1.24em}
+.ear-time {white-space:nowrap}
+.ear-choices {display:grid;grid-template-columns:1fr 1fr;gap:.65em}
+.ear-choices button {min-height:3.08em;padding:.34em .28em;border:1px solid #f4efdf43;font-size:.96em;letter-spacing:.04em}
+.ear-choices b {color:var(--ice);font:500 .91em var(--mono,monospace)}
+.ear-choices button:hover,.ear-return:hover {background:#ffffff0a}
+.ear-choices button[aria-pressed=true],.ear-choices button.is-right {
+  background:color-mix(in srgb,var(--ice) 13%,transparent);color:var(--ice);border-color:var(--ice);
+}
+.ear-choices button[aria-pressed=true] b,.ear-choices button.is-right b {color:var(--ink);background:var(--ice);border-radius:.22em;padding:.13em .32em}
+.ear-choices button.is-wrong {border-color:#ed9078;color:#f6b6a6}
+.ear-studio {margin-top:1.12em}
+.ear-param {font-size:.895em;gap:.94em;color:var(--paper)}
+.ear-name {white-space:nowrap}
+.ear-value {font:500 1.03em var(--mono,monospace);color:var(--ice);min-width:4.8em;text-align:right}
+.ear-room .ear-slide {min-height:2.21em}
+.ear-room .ear-slide::-webkit-slider-thumb {width:1.21em!important;height:1.21em!important;box-shadow:0 0 .63em #ffffff21}
+.ear-steps {display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:.35em;margin-top:.61em}
+.ear-steps button {position:relative;background:#090b18;border:1px solid #fff3;font:500 .95em var(--mono,monospace);min-height:2.55em}
+.ear-steps button[aria-pressed=true],.ear-steps button[data-cell]{background:var(--ice);border-color:var(--ice);color:var(--ink)}
+.ear-steps [data-cell="2"]{--ice:#edc488}
+.ear-steps [data-cell="3"]{--ice:#b3a9e9}
+.ear-steps [data-cell="4"]{--ice:#92d4c1}
+.ear-steps .is-now::after {content:"";position:absolute;left:21%;right:21%;bottom:-.34em;height:2px;background:var(--gold)}
+.ear-room .ear-note {color:#c9cbd6;letter-spacing:.031em;font-size:.92em;margin-top:1.17em;line-height:1.79}
+.ear-room footer {gap:.8em;margin-top:1.21em;border-top:1px solid var(--edge);padding-top:1em}
+.ear-room footer button {font-size:.96em;min-height:2.96em}
+.ear-room :is(.ear-return,.ear-save) {flex:1;border:1px solid var(--edge)}
+.ear-room .ear-save {white-space:nowrap;color:var(--paper)}
+.ear-room .ear-save:hover {border-color:var(--ice);color:var(--ice)}
+.ear-room .ear-test {flex:1.4;background:var(--ice);color:var(--ink);padding:0 1.12em;font-weight:600}
+.ear-test i {margin-left:auto;font:1.25em/1 var(--sans)}
+.ear-blind .ear-test {display:none}
+.ear-error,.ear-response:not(:empty) {color:var(--gold);font-size:.94em;margin-top:1em}
+.ear-error {margin:0 0 .67em}
+.ear-solved .ear-response {font-weight:600}
+.ear-room .ear-next {
+  display:grid;grid-template-columns:auto max-content;align-items:center;gap:.31em .7em;
+  margin-top:.87em;padding:.79em 1em;border:1px solid var(--edge);border-radius:.51em;
+  text-decoration:none;font-size:.92em;line-height:1.55;color:var(--ice);
+  background:color-mix(in srgb,var(--ice) 5%,transparent);cursor:pointer;
+}
+.ear-next .ear-bridge {color:var(--paper)}
+.ear-next .ear-destination {font-size:.95em}
+.ear-next i {grid-area:1/2/3/3;font:1.44em/1 var(--sans)}
+.ear-next:hover,.ear-next:focus-visible {outline:1px solid var(--ice)}
+.ear-room.ear-wait .ear-caption-text {color:var(--ash)}
+@media(max-width:800px){
+  .ear-room {inset:auto 0 0;max-height:96dvh;margin:0 auto;width:min(100%,34em);border-radius:1em 1em 0 0;--gutter:1.28em}
+  .ear-content {padding-bottom:calc(1.25em + env(safe-area-inset-bottom))}
+  .ear-room::backdrop {background:#06071498}
+  .ear-room input[type=range] {height:2em}
+  .ear-room .ear-slide {height:2.56em}
+  .ear-steps button {min-height:2.85em}
+}
+@media(max-height:820px),(max-width:600px){
+  .ear-content {padding-top:1em}
+  .ear-stage {margin:.75em 0;padding:.74em .9em .62em}
+  .ear-room h2 {font-size:1.65em}
+  .ear-room canvas.ear-chart {height:6.42em;margin:.22em 0 0}
+  .ear-studio,.ear-room .ear-note,.ear-room footer {margin-top:.81em}
+  .ear-room .ear-note {line-height:1.66}
+  .ear-deck {margin-top:0}
+  .ear-room footer {padding-top:.79em}
+}
+@media(max-width:440px){
+  .ear-room {--gutter:1.06em}
+  .ear-choices button {font-size:.93em;gap:.41em;letter-spacing:.016em}
+  .ear-stars {font-size:.77em}
+  .ear-room footer {gap:.53em}
+  .ear-room .ear-save {font-size:.91em;min-width:7.68em}
+  .ear-room .ear-test {padding-inline:.82em;gap:.35em}
+  .ear-top {gap:.29em;padding-block:.35em}
+  .ear-param {gap:.56em;flex-wrap:wrap}
+  .ear-value {min-width:3.69em}
+  .ear-param .ear-slide {min-width:4.1em}
+  .ear-deck{gap:.43em}
+  .ear-room footer button {font-size:.92em}
+}
+@media(max-width:360px){
+  .ear-room {font-size:14px}
+  .ear-room .ear-test {padding-inline:.54em}
+  .ear-steps {gap:.2em}
+  .ear-choices {gap:.39em}
+}
+/* Keep the challenge in sight on short phones, with the longer explanation
+   scrolling behind the solid control bar. */
+@media(max-height:755px) and (max-width:619px){
+  .ear-room {max-height:99dvh;scroll-padding-block:3.7em 5.2em}
+  .ear-content {padding-block:.66em 0}
+  .ear-room canvas.ear-chart {height:5.3em}
+  .ear-stage {padding:.52em .75em .41em;margin:.58em 0}
+  .ear-room .ear-task,.ear-room .ear-note {line-height:1.54}
+  .ear-room .ear-note,.ear-studio {margin-top:.64em}
+  .ear-room footer {
+    position:sticky;bottom:0;z-index:1;margin:.65em calc(-1 * var(--gutter)) 0;
+    padding:.65em var(--gutter) calc(.65em + env(safe-area-inset-bottom));
+    background:#10121f;box-shadow:0 -.7em 1.2em -.5em #080916bb;
+  }
+}
+@media(max-height:535px) and (min-width:620px){
+  .ear-room {inset:0;width:min(64em,98%);margin:auto;--gutter:1.12em;max-height:98dvh;border-radius:.7em}
+  .ear-content {display:grid;grid-template-columns:1fr 1fr;gap:0 1.44em;padding-block:.7em}
+  .ear-top {padding-block:0}
+  .ear-content header,.ear-stage {grid-column:1}
+  .ear-task {min-height:0;font-size:.92em!important}
+  .ear-room .ear-choices button{font-size:.88em}
+  .ear-choices,.ear-studio,.ear-note,.ear-next,.ear-content footer,.ear-response,.ear-error {grid-column:2}
+  .ear-content header {grid-row:1/4}
+  .ear-content .ear-stage {grid-row:4/8;margin-bottom:auto}
+  .ear-room canvas.ear-chart {height:4.92em}
+  .ear-content .ear-choices {grid-row:1}
+  .ear-room h2 {font-size:1.37em}
+  .ear-room footer {padding-top:0;border-top:0}
+}
+@media(prefers-reduced-motion:no-preference){
+  .ear-room[open] {animation:ear-arrival .27s ease-out both}
+  @keyframes ear-arrival{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+}

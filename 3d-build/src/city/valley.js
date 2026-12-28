@@ -5,6 +5,11 @@ import {TAU,random} from './plan.js';
 // The terraces end in a country valley to the east. Each ridge is a continuous
 // surface behind the preceding one, with a cut across the saddle for the river.
 export function valley(k,c){
+  // Keep the full number and shading of the lavender blossoms. Their tiny
+  // stems do not need the closed 10-sided column used for building supports.
+  k.geos.sprig=new T.CylinderGeometry(.46,.5,1,4,1,true);
+  k.geos.bud=new T.OctahedronGeometry(.56).rotateY(.54).rotateZ(.28);
+  k.geos.wicker=new T.TorusGeometry(1,.032,4,18);
   const rand=random(455);
   const g=new T.PlaneGeometry(356,356,176,176).rotateX(-Math.PI/2);
   const p=g.attributes.position,tint=[];
@@ -41,7 +46,7 @@ export function valley(k,c){
   // Small cypresses, lavender and fragments of fallen petals at street level.
   for(let i=0;i<1600;i++){
     const z=27-rand()*58,x=(i%2?1:-1)*(2.48+rand()*2.49);
-    k.dot(i%4?0xc579b1:0xffd295,x,c.level(z)+.015,z,.018+rand()*.055,.014,.055);
+    k.put('bud',i%4?0xc579b1:0xffd295,x,c.level(z)+.015,z,.018+rand()*.055,.014,.055);
   }
   for(let i=-4;i<=4;i++){
     const z=7.4*i;
@@ -60,11 +65,11 @@ export function lavender(k,len){
   for(let j=0;j<len*33;j++){
     const x=(r()-.5)*(len-.22),z=(r()-.5)*.51,h=.23+.56*r();
     const dx=(r()-.5)*.29,dz=(r()-.5)*.34;
-    k.rod(j%2?0x61744a:0x475341,x,.47,z,x+dx,.46+h,z+dz,.008);
-    k.put('orb',j%2?0x596e47:0x81935a,x+dx*.27,.56,z+dz*.27,.065,.32,.086,dz*4,1,-dx*5);
+    k.rod(j%2?0x61744a:0x475341,x,.47,z,x+dx,.46+h,z+dz,.008,false,'sprig');
+    k.put('bud',j%2?0x596e47:0x81935a,x+dx*.27,.56,z+dz*.27,.065,.32,.086,dz*4,1,-dx*5);
     const col=[0x7f4895,0xa74fbb,0xc172c4,0x8d65ba,0xf4c6e3][j%5];
     for(let n=0;n<4;n++){
-      k.dot(shade(col,.62+n*.22),x+dx*(1+n*.06),.46+h+n*.045,z+dz*(1+n*.06),.082-n*.013,.087,.066);
+      k.put('bud',shade(col,.62+n*.22),x+dx*(1+n*.06),.46+h+n*.045,z+dz*(1+n*.06),.082-n*.013,.087,.066);
     }
   }
 }
@@ -76,13 +81,13 @@ export function climbers(k,z,y,index){
     const h=y+4.45+Math.sqrt(u)*1.72;
     const length=.38+1.69*r()*(1-u*.35);
     const shadeOfLeaf=j%2?0x657043:0x49442d;
-    k.rod(shadeOfLeaf,x,h,q,x+.117,h-length,q-.08,.009);
+    k.rod(shadeOfLeaf,x,h,q,x+.117,h-length,q-.08,.009,false,'sprig');
     for(let i=0;i<6;i++){
-      k.put('orb',shade(shadeOfLeaf,.58+r()),x+r()*.3-.15,h-.48*r(),q+r()*.21,.197,.46,.097,r(),i,r()*2-1);
+      k.put('bud',shade(shadeOfLeaf,.58+r()),x+r()*.3-.15,h-.48*r(),q+r()*.21,.197,.46,.097,r(),i,r()*2-1);
     }
     for(let n=0;n<12;n++){
       const a=n*2.4,w=.17*(1-n/15);
-      k.dot(shade(n%3?0xb94eaa:0xe190c7,.57+r()*.74),x+.04*Math.sin(a)+n*.008,h-.31-length*n/12,q+.048*Math.cos(a),w,.113,w);
+      k.put('bud',shade(n%3?0xb94eaa:0xe190c7,.57+r()*.74),x+.04*Math.sin(a)+n*.008,h-.31-length*n/12,q+.048*Math.cos(a),w,.113,w);
     }
   }
   if(index>0)return;
@@ -92,7 +97,7 @@ export function climbers(k,z,y,index){
       const a=-5.85+j*(.11+i*.058),b=h+.71+r()*.38,d=q+(i-2.7)*.095;
       k.rod(wood,x,h,q,a,b,d,.145-j*.012);
       if(j>=4)for(let n=0;n<25;n++){
-        k.dot(n%4?0x624468:0xc771b6,a+r()-.5,b-r()*.77,d+r()-.5,.26,.22,.26);
+        k.put('bud',n%4?0x624468:0xc771b6,a+r()-.5,b-r()*.77,d+r()-.5,.26,.22,.26);
       }
       x=a;h=b;q=d;
     }
@@ -107,7 +112,10 @@ export function bouquets(k,c){
     k.at(sign*x,height,z,0,()=>{
       const radius=size*.294,h=size*.517;
       k.put('hem',0xad6b47,0,h*.5,0,radius*2,h,radius*2,Math.PI);
-      for(let j=0;j<12;j++)k.hoop(j%3?0xa2684c:0xdda76e,0,(j+.5)*h/12,0,radius*(.62+j*.036),true);
+      for(let j=0;j<12;j++){
+        const rad=radius*(.62+j*.036);
+        k.put('wicker',j%3?0xa2684c:0xdda76e,0,(j+.5)*h/12,0,rad,rad,rad,Math.PI/2);
+      }
       for(let u=0;u<13;u++){
         const a=u*TAU/13,p=Math.sin(a)*radius,q=Math.cos(a)*radius;
         k.rod(0x653326,.61*p,.008,.61*q,p,h,q,.01);
@@ -115,11 +123,11 @@ export function bouquets(k,c){
       for(let j=0;j<84;j++){
         const a=r()*TAU,w=radius*Math.sqrt(r()),dx=Math.sin(a)*w,dz=Math.cos(a)*w;
         const top=(.94+.52*r()-w*.8)*size;
-        k.rod(j%2?0x466442:0x58774c,dx*.56,h*.72,dz*.56,dx*1.5,top,dz*1.5,.004);
-        k.put('orb',0x626347,dx,h+.092,dz,.061,.41,.044,dz*3,-a,-dx*3);
+        k.rod(j%2?0x466442:0x58774c,dx*.56,h*.72,dz*.56,dx*1.5,top,dz*1.5,.004,false,'sprig');
+        k.put('bud',0x626347,dx,h+.092,dz,.061,.41,.044,dz*3,-a,-dx*3);
         for(let n=0;n<6;n++){
           const s=1.43+n*.028;
-          k.dot(shade([0x8052ae,0xd483cd,0x9d73df,0x994790][j%4],.67+n*.17),dx*s,top+n*.034,dz*s,.061-.005*n,.061,.05);
+          k.put('bud',shade([0x8052ae,0xd483cd,0x9d73df,0x994790][j%4],.67+n*.17),dx*s,top+n*.034,dz*s,.061-.005*n,.061,.05);
         }
       }
     });
@@ -149,11 +157,16 @@ export function drape(k,x,y,z,w,sag,seed){
 // Triplanar mineral grain shared by stonework, lintels and carved trim.
 // World coordinates keep the grain at the same scale across instanced blocks.
 export function stoneFinish(k,c){
-  if(c.id==='medieval')k.solid.defines={...k.solid.defines,QUARRY:1};
+  const finish={
+    medieval:'QUARRY',renaissance:'QUARRY',classical:'QUARRY',modern:'PANEL',
+    hiphop:'BRICK',rock:'BRICK',jazz:'BRICK',soul:'OAK',romantic:'OAK',blues:'OAK',
+    cassette:'OAK',vinyl:'OAK',radio:'OAK',game:'PANEL',tv:'PANEL',electronic:'PANEL',internet:'PANEL'
+  }[c.id];
+  if(finish)k.solid.defines={...k.solid.defines,[finish]:1};
   k.solid.onBeforeCompile=shader=>{
-    shader.vertexShader='varying vec3 masonry; varying float stoneWall;\n'+shader.vertexShader.replace('#include <project_vertex>',
-      '#include <project_vertex>\n masonry=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz; stoneWall=step(1.45,length(instanceMatrix[1].xyz))*step(1.32,max(length(instanceMatrix[0].xyz),length(instanceMatrix[2].xyz)));');
-    shader.fragmentShader=`varying vec3 masonry; varying float stoneWall;
+    shader.vertexShader='varying vec3 masonry; varying float stoneWall; varying vec2 course;\n'+shader.vertexShader.replace('#include <project_vertex>',
+      '#include <project_vertex>\n masonry=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz; course=vec2(position.x*length(instanceMatrix[0].xyz)+position.z*length(instanceMatrix[2].xyz),masonry.y); stoneWall=step(1.45,length(instanceMatrix[1].xyz))*step(1.32,max(length(instanceMatrix[0].xyz),length(instanceMatrix[2].xyz)));');
+    shader.fragmentShader=`varying vec3 masonry; varying float stoneWall; varying vec2 course;
       float hashStone(vec3 p){
         p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);
       }
@@ -167,16 +180,35 @@ export function stoneFinish(k,c){
         vec3 pStone=masonry*vec3(1.7,2.5,1.7);
         float mineral=stoneNoise(pStone)+stoneNoise(pStone*5.2)*.45+stoneNoise(pStone*22.)*.34;
         diffuseColor.rgb*=.69+mineral*.33;
-        #ifdef QUARRY
+        #if defined(QUARRY) || defined(BRICK)
         if(stoneWall>.5){
-          vec2 brick=vec2((masonry.x+masonry.z)*1.36,masonry.y*3.41);
+          #ifdef BRICK
+            vec2 brick=course*vec2(2.8,6.7);
+          #else
+            vec2 brick=course*vec2(1.36,3.41);
+          #endif
           brick.x+=floor(brick.y)*.51;
           brick+=mineral*.03;
           vec2 grout=abs(fract(brick)-.5);
           float seam=smoothstep(.456,.494,max(grout.x,grout.y));
           float weathering=hashStone(vec3(floor(brick),.31));
           float lod=1.-smoothstep(.06,.52,fwidth(brick.y));
-          diffuseColor.rgb*=mix(1.,.81+.31*weathering-.34*seam,lod);
+          diffuseColor.rgb*=mix(1.,.85+.31*weathering-.34*seam,lod);
+        }
+        #elif defined(OAK)
+        if(stoneWall>.5){
+          float panel=course.y*4.3;
+          float grain=sin(panel*13.2+mineral*4.+2.*sin(course.x*3.+course.y*12.));
+          float seam=smoothstep(.444,.496,abs(fract(panel)-.5));
+          float fade=1.-smoothstep(.04,.26,fwidth(panel));
+          diffuseColor.rgb*=mix(1.,.93+.18*fract(floor(panel)*.618)+.072*grain-.42*seam,fade);
+        }
+        #elif defined(PANEL)
+        if(stoneWall>.5){
+          vec2 tile=course*vec2(.62,1.11);
+          vec2 d=abs(fract(tile)-.5);
+          float fade=1.-smoothstep(.012,.12,fwidth(tile.y));
+          diffuseColor.rgb*=mix(1.,.95+.15*hashStone(vec3(floor(tile),.5))-.48*smoothstep(.481,.499,max(d.x,d.y)),fade);
         }
         #endif
       `);

@@ -1,5 +1,6 @@
 import {lit,shade,wood,gold,dark,bronze} from './kit.js';
 import {arch,lantern,tree} from './streets.js';
+import {banner} from './printworks.js';
 
 function monastery(k,c,r){
   const church=r.site===2;
@@ -144,7 +145,10 @@ export function precinct(k,c){
           else for(const s of [-1,1]){
             k.box(c.roof,(e.width+.37)*s,2.71,0,.44,5.62,.46);
             k.box(c.flower,(e.width+.37)*s,2.71,.24,.089,5.47,.087,0,0,0,true);
-            if(district==='broadcast'||district==='cinema')k.box(s<0?lit:c.flower,s*1.82,4.61,0,1.37,1.57,.23,0,0,0,true);
+            if(district==='broadcast'||district==='cinema'){
+              k.box(dark,s*1.82,4.45,0,1.382,1.71,.09);
+              banner(k,s*1.82,4.45,0,1.34,1.67,2*Math.floor((d-8)/11)+(s>0?1:0));
+            }
             k.rod(gold,(e.width+.37)*s,5.42,0,0,5.18,0,.066);
           }
         });

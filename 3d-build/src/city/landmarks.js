@@ -81,6 +81,7 @@ function screen(k,city,x,y,z){
   };
 }
 
+import {lamp} from './joinery.js';
 export function landmarks(k,c){
   if(c.style!=='orbit')return festival(k,c);
   const {level}=c;
@@ -100,6 +101,14 @@ export function landmarks(k,c){
         k.pole(bronze,side*4.26,level(z)+1.55,z,.105,.087);
         k.rod(gold,side*4.28,level(z)+1.53,z,side*4.51,level(z)+1.32,z,.029);
         k.hoop(gold,side*4.24,level(z)+1.7,z,.209);
+        // Each gate advances the right-hand chimes by an additional half beat.
+        const rack={site:0,venue:{light:side===1?0xffbf71:0x8ce6ff}};
+        k.rod(bronze,side*3.482,level(z)+3.908,z,side*4.431,level(z)+3.908,z,.054);
+        for(let j=0;j<4;j++){
+          const x=side*(3.562+.184*j),len=1.217+.274*Math.cos(j+1+i*.673);
+          k.pole(gold,x,level(z)+3.903-len/2,z,.049,len);
+          lamp(k,rack,j*2+(side===1?i:0),x,level(z)+3.873-len,z,.133,.214,.13);
+        }
       }
       climbers(k,z,level(z),i);
     }

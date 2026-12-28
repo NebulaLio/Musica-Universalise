@@ -6,6 +6,8 @@ import {quays} from './quays.js';
 import {quarter} from './quarters.js';
 import {posts} from './signposts.js';
 import {precinct} from './precinct.js';
+import {shop,hangPrints} from './printworks.js';
+import {skylineBlocks} from './cityscape.js';
 
 function leaves(k){
   const rng=random(475);
@@ -91,9 +93,26 @@ function surface(k,c){
   geo.computeVertexNormals();
   const map=cobbles(c);
   const mat=new T.MeshStandardMaterial({vertexColors:true,map,bumpMap:map,bumpScale:.034,roughness:.78});
-  const mesh=new T.Mesh(geo,mat);
-  mesh.receiveShadow=true;
-  k.scene.add(mesh);
+  // Share the smooth normal field and vertex buffers between tiles. Only
+  // their indices and bounding volumes differ, avoiding seams in low light.
+  const stride=80,point=new T.Vector3(),index=geo.index.array;
+  for(let j=0;j<d-1;j+=stride)for(let i=0;i<w-1;i+=stride){
+    const lastI=Math.min(i+stride,w-1),lastJ=Math.min(j+stride,d-1);
+    const tile=new T.BufferGeometry(),box=new T.Box3();
+    const indices=new index.constructor((lastI-i)*(lastJ-j)*6);
+    for(const [name,attribute] of Object.entries(geo.attributes))tile.setAttribute(name,attribute);
+    for(let row=j;row<=lastJ;row++){
+      for(let col=i;col<=lastI;col++)box.expandByPoint(point.fromBufferAttribute(pos,row*w+col));
+      if(row===lastJ)break;
+      const offset=row*(w-1)+i;
+      indices.set(index.subarray(offset*6,(offset+lastI-i)*6),(row-j)*(lastI-i)*6);
+    }
+    tile.setIndex(new T.BufferAttribute(indices,1));
+    tile.boundingSphere=box.getBoundingSphere(new T.Sphere());
+    const mesh=new T.Mesh(tile,mat);
+    mesh.receiveShadow=true;
+    k.scene.add(mesh);
+  }
   return mat;
 }
 
@@ -193,6 +212,7 @@ function house(k,c,x,y,z,yaw,w,h){
     k.box(beam,0,1.1,2.54,1.17,2.2,.18);
     k.box(roof,0,2.31,2.86,1.76,.12,1.18,.26);
     quarter(k,c,w,h);
+    shop(k,c,x,z,w,h);
     if(timber)lantern(k,.849,2.02,2.81,.53);
   });
 }
@@ -255,6 +275,7 @@ function blocks(k,c){
       placed.push([x,z,3.7]);
     }
   }
+  const skyline=skylineBlocks(k,c);
   for(let i=0;i<168;i++){
     const x=k.random()*184-92,z=k.random()*184-92;
     if(!safe(x,z,5.4)||Math.hypot(x,z)>108)continue;
@@ -264,7 +285,7 @@ function blocks(k,c){
       house(k,c,x,y-1.5,z,Math.atan2(-x,-z),5.77,2.91*(1+Math.floor(k.random()*3)));
       placed.push([x,z,4]);continue;
     }
-    k.box(shade(c.stone,.5+.55*k.random()),x,y+h/2-12,z,6,h+24,6);
+    skyline.tower(x,y,z,h,i);
     if(!c.band){
       k.box(c.roof,x,y+h,z,6.56,.52,6.56);
       k.put('cone',c.roof,x,y+h+1.8,z,8.9,4.4,8.9,0,Math.PI/8);
@@ -273,11 +294,9 @@ function blocks(k,c){
         k.put('cone',c.roof,x+1.83,y+h+7,z,2.55,4.33,2.55);
       }
     }
-    for(let j=0;j<4;j++)for(let l=0;l<3;l++)if(k.random()<.64){
-      k.box(lit,x-1.91+l*1.91,y+h-1-j*2.5,z+(z>0?-3.02:3.02),.57,1.18,.07,0,0,0,true);
-    }
     placed.push([x,z,4]);
   }
+  skyline.finish();
 }
 export function landscape(k,c){
   c.pools=[];
@@ -287,6 +306,7 @@ export function landscape(k,c){
   blocks(k,c);
   if(c.net.river)quays(k,c);
   precinct(k,c);
+  hangPrints(k,c);
   posts(k,c);
   return ground;
 }

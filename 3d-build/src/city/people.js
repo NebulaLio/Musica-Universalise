@@ -1,3 +1,4 @@
+import * as T from 'three';
 import {cast} from './players.js';
 import {keyboard} from './chamber.js';
 import {tailoring,resident} from './tailor.js';
@@ -249,7 +250,9 @@ export function crowd(scene,c){
   }
   const company=cast(scene,c,actors);
   let warmed=false;
-  function update(dt,t,weather,cue,cam,beat){
+  const view=new T.Frustum(),projection=new T.Matrix4(),actorBounds=new T.Sphere(new T.Vector3(),2.24);
+  function update(dt,t,weather,cue,cam,beat,camera){
+    if(camera)view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     if(orbit)keyboard(k,beat,c.piano);
     for(const a of actors){
       if(a.route){
@@ -283,7 +286,16 @@ export function crowd(scene,c){
         }
       }
       const dx=a.x-cam.x,dz=a.z-cam.z,d=Math.hypot(dx,dz);
-      const shown=d>.49&&d<43&&(d<7||dx*Math.sin(cam.yaw)-dz*Math.cos(cam.yaw)>-1.5);
+      // Walkers always advance their routes. Skip skinning, clothes and
+      // instruments off camera, with room for bows and nearby cast shadows.
+      let shown=d>.49&&d<43;
+      if(shown&&d>=7){
+        if(camera){
+          const x=a.x+(a.ox||0),z=a.z+(a.oz||0);
+          actorBounds.center.set(x,c.height(x,z)+1,z);
+          shown=view.intersectsSphere(actorBounds);
+        }else shown=dx*Math.sin(cam.yaw)-dz*Math.cos(cam.yaw)>-1.5;
+      }
       if(company.update(k,a,t,beat,cue===a.i,d,shown))continue;
       if(shown||!warmed){
         if(orbit)resident(k,c,a,t,beat,cue===a.i);

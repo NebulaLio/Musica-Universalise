@@ -657,10 +657,14 @@ body.is-entered .nexus-readout {
 .control-guide {
   position: fixed;
   right: clamp(20px, 3.4vw, 54px);
-  top: 103px;
+  top: max(103px, 3.7vw);
   z-index: 17;
-  width: 270px;
-  padding: 18px 18px 16px;
+  width: min(90vw, clamp(334px, 24vw, 650px));
+  max-height: calc(100dvh - 120px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: clamp(14px, 1vw, 24px);
+  padding: 1.25em;
   border: 1px solid rgba(236, 238, 236, 0.14);
   background: rgba(4, 8, 12, 0.7);
   backdrop-filter: blur(14px);
@@ -671,6 +675,24 @@ body.is-entered .nexus-readout {
   transition: opacity 0.35s ease, transform 0.35s var(--nexus-ease);
 }
 
+.control-guide:not(.is-open) {visibility: hidden}
+.nexus-top #guideBtn {color:var(--nexus-aqua);border-color:#7fe3d24f}
+.nexus-top #guideBtn[aria-expanded="true"] {background:#103535}
+.guide-trails {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55em;
+  margin-bottom:1.2em;border-bottom:1px solid var(--nexus-line);padding-bottom:1.2em;
+}
+.guide-trails p {grid-column:1/-1;margin:0 0 .32em;font:500 1.21em var(--nexus-serif);letter-spacing:.08em}
+.guide-trails a {
+  --tone:var(--nexus-pink);
+  padding:.56em .1em;text-align:center;font-size:1.03em;
+  border:1px solid color-mix(in srgb,var(--tone) 46%,transparent);
+  color:var(--tone);border-radius:4px;letter-spacing:.12em;text-decoration:none;
+}
+.guide-trails a:nth-of-type(2){--tone:var(--nexus-gold)}
+.guide-trails a:nth-of-type(3){--tone:var(--nexus-aqua)}
+.guide-trails a:hover,.guide-trails a:focus-visible{background:color-mix(in srgb,var(--tone) 14%,transparent)}
+.guide-trails a span {display:block;font:.88em var(--nexus-sans);letter-spacing:.04em;margin-top:.23em;color:#efebdf}
 .control-guide.is-open {
   opacity: 1;
   transform: translateY(0);
@@ -680,8 +702,8 @@ body.is-entered .nexus-readout {
 .guide-title {
   margin: 0 0 14px;
   color: var(--nexus-aqua);
-  font-family: var(--nexus-mono);
-  font-size: 6px;
+  font-family: var(--nexus-sans);
+  font-size: .97em;
   letter-spacing: 0.2em;
 }
 
@@ -692,6 +714,11 @@ body.is-entered .nexus-readout {
   margin: 0;
 }
 
+.control-guide .guide-touch {display:none}
+@media(pointer:coarse){
+  .control-guide .guide-keys {display:none}
+  .control-guide .guide-touch {display:flex}
+}
 .control-guide dl div {
   display: flex;
   justify-content: space-between;
@@ -699,27 +726,27 @@ body.is-entered .nexus-readout {
 }
 
 .control-guide dt {
-  color: rgba(236, 233, 226, 0.64);
+  color: #f2e2c9;
   font-family: var(--nexus-mono);
-  font-size: 5.5px;
+  font-size: .88em;
   letter-spacing: 0.1em;
   white-space: nowrap;
 }
 
 .control-guide dd {
   margin: 0;
-  color: rgba(236, 233, 226, 0.38);
+  color: #dedbd5;
   font-family: var(--nexus-sans);
-  font-size: 7px;
+  font-size: .94em;
   line-height: 1.4;
   text-align: right;
 }
 
 .guide-note {
   margin: 15px 0 0;
-  color: rgba(127, 227, 210, 0.35);
+  color: #b6d8d1;
   font-family: var(--nexus-sans);
-  font-size: 6px;
+  font-size: .93em;
   line-height: 1.7;
 }
 
@@ -1029,9 +1056,6 @@ body.is-warping .control-guide {
     letter-spacing: 0.08em;
   }
 
-  .nexus-btn:nth-child(2) {
-    display: none;
-  }
 
   .nexus-intro {
     padding: 13vh 22px 3.8vh;
@@ -1158,6 +1182,8 @@ body.is-warping .control-guide {
     top: auto;
     bottom: 78px;
     width: auto;
+    padding: 1em;
+    max-height: calc(100dvh - 158px);
   }
 }
 
@@ -1241,4 +1267,27 @@ body .nexus-top .nexus-btn {font-size:clamp(11px,.79vw,31px);min-height:3em;padd
   body .node-label .node-label__num {font-size:9px}
   body .nexus-top {padding:10px}
   body .nexus-top .nexus-btn {font-size:10px;padding:.35em .65em}
+}
+
+/* Keep all three controls reachable next to the two-line wordmark. */
+@media(max-width:720px){
+  body .nexus-top {padding:0 12px;gap:6px}
+  .nexus-top .nexus-brand {gap:6px}
+  body .nexus-top .brand-title {font-size:10px;letter-spacing:.13em;line-height:1.47}
+  body .nexus-top .nexus-btn {
+    font-size:12px;letter-spacing:.04em;min-height:38px;justify-content:center;
+    gap:4px;padding:4px 8px;white-space:nowrap;
+  }
+  .nexus-top #soundBtn {font-size:10px}
+  body .control-guide {background:#070e16ef}
+}
+@media(max-width:367px){
+  body .nexus-top {padding:0 8px}
+  .nexus-top .brand-mark {height:30px;width:30px}
+  body .nexus-top .brand-title {font-size:9px;letter-spacing:.09em}
+  body .nexus-top .nexus-btn {padding-inline:6px}
+  .control-guide dl div {gap:6px}
+}
+@media(max-height:535px){
+  body .control-guide {top:64px;bottom:auto;max-height:calc(100dvh - 76px)}
 }

@@ -1,5 +1,6 @@
 import {preloadCast} from './players.js';
 import {stoneFinish} from './valley.js';
+import {pulseGlass} from './joinery.js';
 import {signals} from './signals.js';
 import * as T from 'three';
 import {network,directions} from './network.js';
@@ -43,11 +44,14 @@ class Street {
     const k=new Kit(scene,c.seed);
     this.sky=atmosphere(scene,c,renderer);
     stoneFinish(k,c);
-    this.sconce=new T.PointLight(0xffae66,0,8,1.6);
+    const theatre=['tv','game','electronic','internet'].includes(c.id);
+    this.sconce=new T.PointLight(theatre?0xb2dfff:c.band?0xffc092:0xffb579,0,8.7,1.65);
     scene.add(this.sconce);
     this.ground=skyline(k,c);
     this.effects=landmarks(k,c);
     k.finish();
+    this.playLights=pulseGlass(k);
+    this.signs=k.signs||[];
     this.glow=k.lights();
     this.crowd=crowd(scene,c);
     this.hud=hud(visit,c);
@@ -81,8 +85,9 @@ class Street {
     const scale=Math.min(devicePixelRatio,Math.sqrt(4850000/(w*h)),1.8);
     this.renderer.setSize(Math.round(w*scale),Math.round(h*scale),false);
     this.camera.aspect=w/h;
-    this.camera.fov=w<h?76:62;
-    this.camera.updateProjectionMatrix();
+    // Let the adjacent street, balcony and eaves stay in view on arrival.
+    this.camera.fov=w<h?82:this.city.terrain?73:66;
+    this.frameStudy(this.studying?MusicLab.active?.el:null);
     this.glow.pixels.value=h*scale;
   }
   cancelWalk(){
@@ -144,7 +149,7 @@ class Street {
     p.z=z+7.1;
     if(this.city.style!=='orbit'){
       p.z=z;p.yaw=-this.city.rooms[i].yaw;
-      p.pitch=i===0?.224:.146;
+      p.pitch=[.19,.161,.206,.119,.145,.122][i];
     }
     if(this.city.style==='orbit'){
       p.pitch=.124;p.z=z+5.92;
@@ -192,6 +197,34 @@ class Street {
     if(on)this.sound.start(this.avatar);else this.sound.stop();
     this.hud.find('music').setAttribute('aria-pressed',on);
     this.hud.find('music span').textContent=on?'聲音開啟':'開啟聲音';
+  }
+  frameStudy(panel){
+    // Shift only the lens. Keep the player's position and facing direction,
+    // even if the window is resized or the lesson changes to a bottom sheet.
+    const camera=this.camera,w=innerWidth,h=innerHeight;
+    const left=panel?.getBoundingClientRect().left||0;
+    if(w>800&&left>w*.45){
+      camera.zoom=1-.44*(w-left)/w;
+      camera.setViewOffset(w,h,(w-left)/2,0,w,h);
+    }else{
+      camera.zoom=1;
+      camera.clearViewOffset();
+    }
+  }
+  study(on,restore=true){
+    this.studying=on;
+    this.hud.ui.classList.toggle('ear-muted',on);
+    this.resetInput();
+    if(on){
+      this.previousPanel=this.popup;
+      this.popup='study';
+      this.sound.stop();
+    }else{
+      this.popup=this.previousPanel;
+      this.frameStudy(null);
+      if(restore&&this.soundOn&&!document.hidden)this.sound.start(this.avatar);
+      if(restore&&!this.popup)this.canvas.focus({preventScroll:true});
+    }
   }
   journal(on){
     const el=this.visit.el;
@@ -293,6 +326,10 @@ class Street {
     const {ui,find}=this.hud,canvas=this.canvas;
     const on=(el,name,fn)=>el.addEventListener(name,fn,{signal:this.abort.signal});
     find('back').onclick=()=>this.visit.close();
+    find('ear').onclick=find('lesson').onclick=()=>MusicLab.open(this.visit.atlas,this);
+    const updateStar=()=>find('ear').classList.toggle('earned',MusicLab.earned(this.city.id));
+    updateStar();
+    on(document,'musica:stamp',updateStar);
     find('music').onclick=()=>this.music(!this.soundOn);
     find('weather').onclick=()=>this.setWeather((this.weather+1)%4);
     find('journal').onclick=()=>this.journal(true);
@@ -314,10 +351,11 @@ class Street {
     on(document,'visibilitychange',()=>{
       this.resetInput();
       if(document.hidden)this.sound.stop();
-      else if(!this.reading && this.soundOn)this.sound.start(this.avatar);
+      else if(!this.reading&&!this.studying&&this.soundOn)this.sound.start(this.avatar);
     });
     on(this.visit.el,'keydown',e=>{
       if(this.reading||e.altKey||e.ctrlKey||e.metaKey)return;
+      if(e.code==='KeyL'&&!e.repeat)find('ear').click();
       if(e.code==='KeyM'&&!e.repeat)find('nav').click();
       if(e.code==='KeyE'&&!e.repeat){
         if(this.popup==='talk')this.perform();
@@ -370,6 +408,10 @@ class Street {
     const rect=this.canvas.getBoundingClientRect();
     const ray=new T.Raycaster();
     ray.setFromCamera({x:2*(e.clientX-rect.left)/rect.width-1,y:1-2*(e.clientY-rect.top)/rect.height},this.camera);
+    const sign=this.signs[this.active];
+    if(sign&&ray.intersectObject(sign,false)[0]?.distance<12){
+      this.hud.find('ear').click();return;
+    }
     const origin=ray.ray.origin,dir=ray.ray.direction;
     const actor=this.crowd.leads[this.active];
     let picked=null,closest=8;
@@ -495,7 +537,8 @@ class Street {
   }
   frame=now=>{
     const dt=clamp((now-this.last)/1000,0,.09);
-    if(document.hidden||this.reading||now-this.last<15&&this.time>0){
+    const frameInterval=this.studying?32:15;
+    if(document.hidden||this.reading||now-this.last<frameInterval&&this.time>0){
       this.raf=requestAnimationFrame(this.frame);return;
     }
     this.last=now;this.time+=dt;
@@ -507,12 +550,18 @@ class Street {
     const room=c.roomAt(p.x,p.z);
     if(this.sconce){
       const deck=c.gallery(p.x,p.z);
-      if(room){
-        const [x,z]=room.point(.46,room.form?1.48:.44);
-        this.sconce.position.set(x,room.y+(room.form?3.05:2.63),z);
+      // Pool of light at the closest stage, including the view from the
+      // street. Use one local light for all six venues. Avoid a jump at the door.
+      const venue=room||(c.terrain&&c.rooms[this.active]);
+      if(venue){
+        const [x,z]=venue.point(venue.form?.94:.46,venue.form?2.07:.44);
+        this.sconce.position.set(x,venue.y+(venue.form?3.127:2.63),z);
+        const distance=Math.hypot(p.x-venue.x,p.z-venue.z);
+        this.sconce.intensity=venue.form?(this.weather===1?22:14)*clamp((18-distance)*.13,0,1):19;
+      }else{
+        this.sconce.position.set(13.8,6.1,-10);
+        this.sconce.intensity=deck?9:0;
       }
-      else this.sconce.position.set(13.8,6.1,-10);
-      this.sconce.intensity=room?(room.form?27:19):deck?9:0;
     }
     if(this.time>=(this.nextShadow||0)&&!reduced){
       this.renderer.shadowMap.needsUpdate=true;
@@ -529,15 +578,20 @@ class Street {
       u.time.value=t;u.rain.value=weather.rain;u.night.value=weather.night;
     }
     this.sound.phase=this.phase;
-    this.sound.mix(p,this.heard,weather.rain);
+    const desk=this.studying?MusicLab.active:null;
+    const lesson=desk?.transport;
+    if(!this.studying)this.sound.mix(p,this.heard,weather.rain);
     for(const [i,fn] of this.effects)fn(t,(c.style!=='orbit'?this.lastCue:this.lastCue%3)===i?this.pulse:0,this.lastCue);
-    this.signals(t,this.soundOn?this.sound.clock():t,this.phase,this.pulse,this.lastCue,this.crowd.leads,reduced);
-    this.crowd.update(reduced?0:dt,t,weather,this.pulse?this.lastCue:null,p,reduced?0:(this.soundOn?this.sound.clock():t)/(this.sound.beat*2));
+    const beat=lesson?lesson.beat:(this.soundOn?this.sound.clock():t)/(2*this.sound.beat);
+    this.playLights(beat,this.active,lesson?lesson.playing:this.soundOn,reduced,desk?.chart.lighting(beat));
+    this.signals(t,beat*2*this.sound.beat,this.phase,this.pulse,this.lastCue,this.crowd.leads,reduced);
+    this.crowd.update(reduced?0:dt,t,weather,this.pulse?this.lastCue:null,p,reduced?0:beat,cam);
     this.track();
     this.renderer.render(this.scene,cam);
     this.raf=requestAnimationFrame(this.frame);
   };
   destroy(){
+    MusicLab.release(this);
     cancelAnimationFrame(this.raf);
     clearTimeout(this.timer);
     this.abort.abort();
