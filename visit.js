@@ -25,6 +25,26 @@
       </div>
     </section>`;
 
+  // Request the renderer only for a real walk. A failed request is retryable.
+  let loading;
+  function loadStreet(){
+    if(window.MusicaStreet)return Promise.resolve(window.MusicaStreet);
+    return loading??=new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      script.src='city.bundle.js?v=9';
+      const timer=setTimeout(()=>done(),12000);
+      const done=()=>{
+        clearTimeout(timer);
+        script.onload=script.onerror=null;
+        script.remove();
+        if(window.MusicaStreet)resolve(window.MusicaStreet);
+        else {loading=null;reject(Error('City renderer unavailable'));}
+      };
+      script.onload=script.onerror=done;
+      document.head.append(script);
+    });
+  }
+
   class DistrictVisit {
     constructor(atlas) {
       this.atlas=atlas;
@@ -78,21 +98,32 @@
       this.el.showModal();
       this.show();
       this.clock=setInterval(()=>this.tick(),1000);
-      if(window.MusicaStreet){
+      const walk=this.walk={};
+      this.el.classList.add('arriving');
+      this.find('.local').textContent='正在走進城市…';
+      const fallback=error=>{
+        if(this.walk!==walk)return;
+        console.warn('Using the illustrated visit.',error);
+        this.stopCity();
+        this.tick();
+        if(!reduced)this.drift();
+      };
+      // The back button always works. A stalled download must never trap the visitor.
+      loadStreet().then(Street=>{
+        if(this.walk!==walk)return;
         this.startCity=requestAnimationFrame(()=>{
-          if(!this.el.open)return;
+          if(this.walk!==walk)return;
           try{
-            this.city=new MusicaStreet(this);
+            this.city=new Street(this);
             this.city.start();
-          }catch(error){
-            console.warn('City unavailable, using the illustrated visit.',error);
-            this.stopCity();
-          }
+            this.el.classList.remove('arriving');
+          }catch(error){fallback(error);}
         });
-      }
-      if(!reduced)this.drift();
+      },fallback);
     }
     stopCity(){
+      this.walk=null;
+      this.el.classList.remove('arriving');
       this.city?.destroy();
       this.city=null;
     }
@@ -145,7 +176,7 @@
     tick(){
       // One local minute per ten seconds, synchronized across a planet.
       const n=Math.floor(Date.now()/10000)+this.minuteOffset;
-      this.find('.local').textContent='星球時刻　'+pad(Math.floor(n/60)%24)+':'+pad(n%60);
+      if(!this.el.classList.contains('arriving'))this.find('.local').textContent='星球時刻　'+pad(Math.floor(n/60)%24)+':'+pad(n%60);
       if(Date.now()-this.lastLook>=11000) this.observe(1-this.resident);
     }
     observe(i) {

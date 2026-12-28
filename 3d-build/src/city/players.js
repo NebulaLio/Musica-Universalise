@@ -203,8 +203,9 @@ function posture(state,k,a,t,beat,active){
   else if(a.band)playBand(k,a.pose,beat,point(b.Head),state.cityId,(s,wrist,dir,index,pad)=>{
     const p=s>0?'L_':'R_';
     arm(b,s,wrist,handFrame(b,p,dir,index),['guitar','lute','electric','bass'].includes(a.pose)&&s<0?V(-1,.16,.58):V(.53*s,-1,-.34));
-    for(let i=0;i<=4;i++)finger(b,p,i,pad(i),['guitar','lute','electric','bass'].includes(a.pose)?V(0,0,1):V(0,1,0));
-  });
+    const arch=['guitar','lute','electric','bass','sax'].includes(a.pose)?V(0,0,1):V(0,1,0);
+    for(let i=0;i<=4;i++)finger(b,p,i,pad(i),arch);
+  },a.note);
   else for(const s of [-1,1]){
     const p=s>0?'L_':'R_';
     const gesture=lead&&(s<0||active);

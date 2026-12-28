@@ -78,6 +78,7 @@ body .planet.landing .planet__float {visibility:hidden}
 }
 .visit::backdrop {background:#070810}
 .visit[open] {display:flex;flex-direction:column;justify-content:space-between}
+.visit.arriving :is(.walk,.residents,.mix,.activity p,.cues) {visibility:hidden}
 .visit .panorama,.visit canvas,.visit::before {position:fixed;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
 .visit .vista {position:absolute;left:50%;top:50%;translate:-50% -50%;width:max(104vw,207vh);aspect-ratio:2;scale:1.035}
 .visit .beam {position:absolute;inset:0;background:conic-gradient(from 155deg at 52% -2%,transparent,#ffe0a366 20deg,transparent 41deg);mix-blend-mode:screen;opacity:.2}

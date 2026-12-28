@@ -459,37 +459,6 @@
     return `${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}`;
   }
 
-  function getPopGeometry(w = window.innerWidth, h = window.innerHeight) {
-    if (w > h && h <= 545) {
-      return { cx:w*.5, cy:h*.5, rx:w*.34, ry:h*.235 };
-    }
-    if (w <= 760) {
-      return {
-        cx: w * 0.5,
-        cy: h * 0.55,
-        rx: Math.min(w * 0.36, 150),
-        ry: Math.min(h * 0.22, 190)
-      };
-    }
-
-    if (w <= 1080 || h >= w) {
-      const portrait = h >= w;
-      return {
-        cx: portrait ? w * 0.5 : w * 0.52,
-        cy: portrait ? h * 0.56 : h * 0.53,
-        rx: portrait ? Math.min(w * 0.36, 480) : Math.min(w * 0.34, 340),
-        ry: portrait ? Math.min(h * 0.2, 280) : Math.min(h * 0.26, 240)
-      };
-    }
-
-    return {
-      cx: w * 0.63,
-      cy: h * 0.49,
-      rx: Math.min(w * 0.29, h * .57),
-      ry: Math.min(h * 0.29, w * .2)
-    };
-  }
-
   /* ----------------------------------------------------------
      04. Planet map
      ---------------------------------------------------------- */
@@ -499,11 +468,6 @@
   const coreEl = $('#popCore');
   const stageEl = $('#pop-galaxy');
   const topbarEl = $('#popTopbar');
-  const introEl = $('#popIntro');
-  const introBar = $('#popIntroBar');
-  const introStatus = $('#popIntroStatus');
-  const skipBtn = $('#popSkipBtn');
-  const replayBtn = $('#popReplayBtn');
 
   let galaxy = null;
   let planetElements = [];
@@ -574,7 +538,7 @@
   }
 
   function layoutPlanets() {
-    const geo = getPopGeometry();
+    const geo = galaxy.geo;
     planetPoints = [];
 
     planetElements.forEach((element, index) => {
@@ -1261,114 +1225,6 @@
     if (document.hidden) stopWorldAudio();
   });
 
-  /* ----------------------------------------------------------
-     07. Intro sequence
-     ---------------------------------------------------------- */
-
-  const introTimers = [];
-  let introProgressTimer = null;
-  let introRunning = false;
-  let introStart = 0;
-
-  function clearIntroTimers() {
-    while (introTimers.length) window.clearTimeout(introTimers.pop());
-    if (introProgressTimer) {
-      window.clearInterval(introProgressTimer);
-      introProgressTimer = null;
-    }
-  }
-
-  function setIntroStatus(text) {
-    introStatus.innerHTML = `<span class="intro__pulse" aria-hidden="true"></span>${escapeHTML(text)}`;
-  }
-
-  function startIntro(options = {}) {
-    const instant = Boolean(options.instant) || REDUCED_MOTION;
-    clearIntroTimers();
-    introRunning = true;
-    introStart = performance.now();
-    introEl.setAttribute('aria-hidden', 'false');
-    introEl.style.visibility = 'visible';
-
-    document.body.classList.remove('is-ready');
-    document.body.classList.add('is-intro');
-    stageEl.setAttribute('inert', '');
-    stageEl.setAttribute('aria-hidden', 'true');
-    topbarEl.setAttribute('inert', '');
-    topbarEl.setAttribute('aria-hidden', 'true');
-    galaxy.paused = document.hidden;
-
-    introEl.classList.remove('is-leaving');
-    introEl.classList.remove('is-running');
-    void introEl.offsetWidth;
-    introEl.classList.add('is-running');
-    introBar.style.width = '0%';
-    setIntroStatus('正在校準流行軌道');
-    skipBtn.style.visibility = 'visible';
-
-    introTimers.push(window.setTimeout(() => { if (introRunning) setIntroStatus('正在接收無線電波'); }, 1200));
-    introTimers.push(window.setTimeout(() => { if (introRunning) setIntroStatus('環形星圖已成形'); }, 2900));
-
-    if (instant) {
-      galaxy.skipReveal();
-      introBar.style.width = '100%';
-      finishIntro({ instant: true, focusStage: false });
-      return;
-    }
-
-    introProgressTimer = window.setInterval(() => {
-      const progress = clamp((performance.now() - introStart) / 3500, 0, 1);
-      introBar.style.width = `${(1 - Math.pow(1 - progress, 3)) * 100}%`;
-      if (progress >= 1) {
-        window.clearInterval(introProgressTimer);
-        introProgressTimer = null;
-      }
-    }, 45);
-
-    introTimers.push(window.setTimeout(() => finishIntro({ focusStage: false }), 3750));
-  }
-
-  function finishIntro(options = {}) {
-    if (!introRunning) return;
-    introRunning = false;
-    clearIntroTimers();
-    introBar.style.width = '100%';
-    introEl.classList.add('is-leaving');
-    introEl.setAttribute('aria-hidden', 'true');
-    document.body.classList.remove('is-intro');
-    document.body.classList.add('is-ready');
-
-    stageEl.removeAttribute('inert');
-    stageEl.removeAttribute('aria-hidden');
-    topbarEl.removeAttribute('inert');
-    topbarEl.removeAttribute('aria-hidden');
-    galaxy.paused = document.hidden;
-    if (options.instant) galaxy.skipReveal();
-
-    window.setTimeout(() => {
-      if (document.body.classList.contains('is-ready')) introEl.style.visibility = 'hidden';
-    }, 1000);
-
-    if (options.focusStage) {
-      window.setTimeout(() => {
-        const firstPlanet = planetElements[0];
-        if (firstPlanet) firstPlanet.focus({ preventScroll: true });
-      }, REDUCED_MOTION ? 20 : 450);
-    }
-  }
-
-  skipBtn.addEventListener('click', () => {
-    galaxy.skipReveal();
-    finishIntro({ instant: true, focusStage: true });
-  });
-
-  replayBtn.addEventListener('click', () => {
-    if (worldOpen) closeWorld();
-    stopWorldAudio();
-    galaxy.resetReveal();
-    startIntro();
-  });
-
   window.addEventListener('resize', () => {
     if (!galaxy) return;
     galaxy.resize();
@@ -1380,22 +1236,16 @@
      ---------------------------------------------------------- */
 
   const canvas = $('#popCanvas');
-  galaxy = new Starfield(canvas, 'pop', getPopGeometry);
+  galaxy = new Starfield(canvas, 'pop');
 
   createPlanets();
   layoutPlanets();
   const atlas = new PlanetAtlas('pop', GENRES, openWorld);
 
-  if (REDUCED_MOTION) {
-    document.body.classList.remove('is-intro');
-    document.body.classList.add('is-ready');
-    introEl.classList.add('is-leaving');
-    introEl.setAttribute('aria-hidden', 'true');
-    introEl.style.visibility = 'hidden';
-    galaxy.reveal = 1;
-  } else {
-    startIntro();
-  }
+  galaxy.arrivals(()=>{
+    if(worldOpen)closeWorld();
+    stopWorldAudio();
+  });
 
   window.PopCosmos = {
     atlas,

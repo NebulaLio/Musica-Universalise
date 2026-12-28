@@ -26,11 +26,91 @@
   }
 
   class Starfield {
-    constructor(canvas, kind, geometry) {
+    // Project the backdrop and the accessible HTML orbits with the same bounds.
+    geometry(w=innerWidth,h=innerHeight){
+      const art=this.kind==='art';
+      if(w>h&&h<=545)return {cx:w*.5,cy:h*.465,rx:w*.34,ry:h*.245};
+      if(w<=760){
+        const labels=h>=712;
+        return {cx:w*.5,cy:h*(labels ? .59:.556),
+          rx:Math.min(w*(art ? .33:.36),art?220:204),ry:Math.min(h*(art ? .21:.22),art?230:200)};
+      }
+      if(h>=w)return {cx:w*.5,cy:h*.56,rx:Math.min(w*.36,480),ry:Math.min(h*.2,280)};
+      if(w<=1080)return {cx:w*.654,cy:h*.49,rx:w*.26,ry:Math.min(h*.264,w*.214)};
+      return {cx:w*(art ? .64:.63),cy:h*.49,
+        rx:Math.min(w*(art ? .285:.29),h*.57),ry:Math.min(h*(art ? .3:.29),w*.2)};
+    }
+
+    // The transfer already has its own overture. Keep the cinematic prologue
+    // on replay, independent of the time required to load actual resources.
+    arrivals(beforeReplay){
+      const intro=document.querySelector('.intro'), skip=intro.querySelector('.intro__skip');
+      const status=intro.querySelector('.intro__status');
+      const bar=intro.querySelector('.intro__progress span');
+      const chrome=document.querySelectorAll('.topbar,.stage,.nexus-return');
+      const lines={
+        art:['正在凝聚星塵','校準引力場','星圖已成形'],
+        pop:['正在校準流行軌道','正在接收無線電波','環形星圖已成形'],
+        media:['正在搜尋媒介訊號','正在解碼載體','訊號網絡已成形']
+      }[this.kind];
+      const duration=this.kind==='art'?3950:3750;
+      let timers=[],progress;
+      const stage=visible=>{
+        document.body.classList.toggle('is-intro',!visible);
+        document.body.classList.toggle('is-ready',visible);
+        for(const el of chrome){
+          el.inert=!visible;
+          if(visible)el.removeAttribute('aria-hidden');
+          else el.setAttribute('aria-hidden','true');
+        }
+        intro.classList.toggle('is-leaving',visible);
+        intro.setAttribute('aria-hidden',String(visible));
+        intro.inert=visible;
+        this.paused=document.hidden;
+      };
+      const clear=()=>{
+        timers.forEach(t=>clearTimeout(t));
+        timers=[];
+        progress?.cancel();
+      };
+      const arrive=(instant=false,focus=false)=>{
+        clear();
+        stage(true);
+        this.skipReveal();
+        bar.style.width='100%';
+        if(instant)intro.style.visibility='hidden';
+        else timers.push(setTimeout(()=>intro.style.visibility='hidden',1000));
+        if(focus)document.querySelector('.planet')?.focus({preventScroll:true});
+      };
+      const start=()=>{
+        if(reduced)return arrive(true,true);
+        clear();
+        this.resetReveal();
+        stage(false);
+        intro.style.visibility='visible';
+        intro.classList.remove('is-running');
+        void intro.offsetWidth;
+        intro.classList.add('is-running');
+        const caption=i=>status.lastChild.textContent=lines[i];
+        caption(0);
+        bar.style.width='0%';
+        progress=bar.animate([{width:'0%'},{width:'100%'}],{duration:duration-250,easing:'ease-out',fill:'both'});
+        timers.push(setTimeout(()=>caption(1),1200),setTimeout(()=>caption(2),2850),
+          setTimeout(()=>arrive(false,true),duration));
+        skip.focus({preventScroll:true});
+      };
+      skip.onclick=()=>{if(!intro.inert)arrive(false,true);};
+      document.querySelector('[data-replay]').addEventListener('click',()=>{
+        beforeReplay();
+        start();
+      });
+      if(new URLSearchParams(location.search).has('intro')&&!reduced)start();
+      else arrive(true);
+    }
+    constructor(canvas, kind) {
       this.canvas = canvas;
       this.ctx = canvas.getContext('2d');
       this.kind = kind;
-      this.geometry = geometry;
       this.palette = palettes[kind];
       this.sprites = this.palette.map(star);
       this.nodes = [];

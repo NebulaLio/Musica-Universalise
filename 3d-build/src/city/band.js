@@ -1,3 +1,4 @@
+import {woodwind} from './woodwind.js';
 import {craft} from './craft.js';
 import * as T from 'three';
 import {V,lit,gold,dark,bronze} from './kit.js';
@@ -85,10 +86,11 @@ function guitar(k,beat,hold,pose){
   hold(-1,at(-.211,.118+.064*brush,.172),V(.87,-.63,-.34),V(0,0,-1),n=>
     at(-.086-n*.004,.076*brush-.011*n,.119+Math.max(0,n-1)*.014));
 }
-function trumpet(k,beat,head,hold){
+function trumpet(k,beat,head,hold,note){
   const lip=head.add(V(.004,-.018,.133));
   const at=(x,y,z)=>lip.clone().add(V(x,y,z));
-  const stroke=n=>((noteAt(beat)+n)%3===0||!noteAt(beat))?0:.012*Math.min(1,(beat%1)*9,(1-beat%1)*7);
+  const key=note?.key??noteAt(beat);
+  const stroke=n=>((key+n)%3===0||!key)?0:.012*Math.min(1,(beat%1)*9,(1-beat%1)*7);
   k.at(...lip.toArray(),0,()=>{
     k.rod(ivory,0,0,0,0,0,.042,.012);
     k.rod(gold,0,0,.031,0,0,.387,.008);
@@ -135,8 +137,9 @@ function decks(k,beat,hold){
     hold(s,V(x,1.132+.019*Math.sin(beat*TAU+s),z-.117),V(0,-.38,1),V(-s,0,0),n=>V(x+s*(n-2)*.018,1.052+(n===0?.019:.003*n),z-.005*(n-2)**2));
   }
 }
-export function playBand(k,pose,beat,head,cityId,hold){
-  if(pose==='trumpet')trumpet(k,beat,head,hold);
+export function playBand(k,pose,beat,head,cityId,hold,note){
+  if(pose==='flute'||pose==='sax')woodwind(k,pose,beat,head,hold,note);
+  else if(pose==='trumpet')trumpet(k,beat,head,hold,note);
   else if(['guitar','lute','electric','bass'].includes(pose))guitar(k,beat,hold,pose);
   else if(pose==='decks')decks(k,beat,hold);
   else craft(k,pose,beat,head,cityId,hold);

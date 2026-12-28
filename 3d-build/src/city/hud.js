@@ -35,7 +35,7 @@ export function hud(visit,c){
     <div class="city-bar">
       <button class="city-back" aria-label="返回行星">${icon('back')}<span>返回行星</span></button>
       <div class="city-heading"><small>${visit.atlas.world.name}　/　${c.name}</small><div></div>
-        ${c.id==='medieval'?'<button class="city-score" hidden></button>':''}
+        ${c.id!=='contemporary'?'<button class="city-score" hidden></button>':''}
       </div>
       <div class="city-tools">
         <button class="city-weather" title="切換天氣" aria-label="切換天氣">${icon('sun')}<b></b></button>
@@ -59,7 +59,8 @@ export function hud(visit,c){
       <div class="city-detail">
         <small></small><strong></strong><div></div>
         <button class="city-act"></button>
-        <button class="city-lesson" aria-haspopup="dialog">${MusicLab.wave} 試玩 · ${MusicLab.topics[c.id]}</button>
+        <button class="city-solo" aria-pressed="false" hidden></button>
+        <button class="city-lesson" aria-haspopup="dialog">${MusicLab.wave} 試奏 · ${MusicLab.topics[c.id]}</button>
       </div>
       <div class="city-map">
         <small>步行地圖　 /　${c.name}</small>

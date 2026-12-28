@@ -6,9 +6,9 @@
   const clamp=n=>Math.max(0,Math.min(1,n));
   const smooth=x=>(x=clamp(x),x*x*(3-2*x));
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const colors={studio:'#81f6df',art:'#e8c79e',media:'#7fe3d2',popular:'#ff9fd6'};
+  const colors={home:'#8aecd8',studio:'#81f6df',art:'#e8c79e',media:'#7fe3d2',popular:'#ff9fd6'};
   const routes={
-    studio:'星環共鳴',art:'序曲',popular:'脈動',media:'訊號',
+    home:'歸航',studio:'星環共鳴',art:'序曲',popular:'脈動',media:'訊號',
     medieval:'彩窗穹頂',renaissance:'黃金螺線',baroque:'鎏金卷飾',classical:'鐘擺',romantic:'花雨',modern:'稜鏡',contemporary:'錯位節拍',
     blues:'滑弦',jazz:'銅管迴旋',rock:'電弧',soul:'鏡球',hiphop:'切拍',electronic:'振盪波',pop:'星芒',
     vinyl:'唱片溝槽',radio:'電波',cassette:'捲帶',tv:'掃描線',film:'膠片隧道',game:'像素之門',internet:'訊號網'
@@ -29,6 +29,13 @@
   function gate(c,id,t,k){
     const a=t*TAU;
     switch(id){
+      case 'home':
+        c.rotate(.22*k+.7*t);
+        repeat(c,3,()=>{
+          c.beginPath();c.ellipse(0,0,1.9,1.04,.24,0,TAU);c.stroke();
+          c.beginPath();c.arc(1.83,.44,.049,0,TAU);c.fill();
+        });
+        break;
       case 'studio':
         c.rotate(.4*sin(a)+k*.17);
         for(let n=0;n<5;n++){
@@ -252,6 +259,8 @@
     const layer=document.createElement('div');
     layer.className='passage';
     layer.dataset.route=id;
+    layer.setAttribute('role','status');
+    layer.setAttribute('aria-label','前往'+name);
     layer.style.setProperty('--glint',color);
     layer.innerHTML='<canvas aria-hidden="true"></canvas><div class="passage-type"><small></small><strong></strong></div>';
     const label=layer.lastElementChild;

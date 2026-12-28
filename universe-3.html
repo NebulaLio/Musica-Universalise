@@ -7,17 +7,9 @@
   <meta name="description" content="媒介宇宙 Media Cosmos：音樂宇宙的第三座星系。七種媒介，二十一首真實曲目，一座訊號網絡。">
   <title>媒介宇宙 · Media Cosmos</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='32' fill='%23060b0e'/%3E%3Ccircle cx='32' cy='32' r='3.5' fill='%237fe3d2'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='%237fe3d2' stroke-opacity='.5' stroke-width='1.6' stroke-dasharray='2 6'/%3E%3Ccircle cx='32' cy='32' r='26' fill='none' stroke='%23f2c77d' stroke-opacity='.35' stroke-width='1'/%3E%3Ccircle cx='32' cy='10' r='2.2' fill='%23f2c77d'/%3E%3Ccircle cx='50' cy='42' r='1.8' fill='%23a6c8ff'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="worlds.css">
-  <link rel="stylesheet" href="universe-nav.css">
+  <link rel="stylesheet" href="atlas.bundle.css?v=1">
   <link rel="stylesheet" href="media.css">
-  <link rel="stylesheet" href="cosmos-player.css">
-  <link rel="stylesheet" href="atlas.css?v=4">
-  <link rel="stylesheet" href="districts.css?v=3">
-  <link rel="stylesheet" href="city.css?v=5">
-  <link rel="stylesheet" href="ear-room.css?v=1">
-  <link rel="stylesheet" href="passage.css?v=3">
-  <script src="passage.js?v=3"></script>
+  <script src="passage.js?v=4"></script>
 </head>
 <body class="is-intro media-universe">
   <script>Passage.arrive('media','媒介宇宙');</script>
@@ -29,7 +21,7 @@
   </div>
 
   <header class="topbar" id="mediaTopbar">
-    <a class="brand" href="#media-galaxy" aria-label="媒介宇宙，回到訊號圖">
+    <a class="brand" href="index.html" data-universe-link aria-label="Musica Universalis，返回主星圖">
       <span class="brand__sigil" aria-hidden="true">
         <svg viewBox="0 0 40 40" fill="none">
           <circle cx="20" cy="20" r="2.2" fill="#7fe3d2"/>
@@ -47,16 +39,12 @@
     </a>
 
     <div class="topbar__meta">
-      <a class="nexus-home" href="index.html" aria-label="回到 Spatial Nexus">NEXUS</a>
       <nav class="universe-index" aria-label="宇宙索引">
-        <a href="classic.html" data-universe-link aria-label="宇宙 I · 藝術音樂">I</a>
-        <i aria-hidden="true"></i>
-        <a href="universe-2.html" data-universe-link aria-label="宇宙 II · 流行宇宙">II</a>
-        <i aria-hidden="true"></i>
-        <a href="universe-3.html" data-universe-link aria-label="宇宙 III · 媒介宇宙" aria-current="page">III</a>
+        <a href="classic.html" data-universe-link aria-label="宇宙 I · 藝術音樂"><small aria-hidden="true">I</small>藝術</a>
+        <a href="universe-2.html" data-universe-link aria-label="宇宙 II · 流行宇宙"><small aria-hidden="true">II</small>流行</a>
+        <a href="universe-3.html" data-universe-link aria-label="宇宙 III · 媒介宇宙" aria-current="page"><small aria-hidden="true">III</small>媒介</a>
       </nav>
-      <span class="topbar__count"><i aria-hidden="true"></i><span>07 MEDIA · 21 TRACKS</span></span>
-      <button class="icon-btn" id="mediaReplayBtn" type="button" aria-label="重播開場動畫">
+      <button class="icon-btn" id="mediaReplayBtn" type="button" data-replay aria-label="重播開場動畫" title="重播序章">
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path d="M4.8 9.2A8 8 0 1 1 4 13" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
           <path d="M4.4 4.5v4.8h4.8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -67,14 +55,10 @@
   </header>
 
   <a class="nexus-return" href="index.html" data-universe-link
-     data-universe-title="星際樞紐" data-universe-sub="SPATIAL NEXUS · 三座宇宙的交會核心"
-     data-universe-code="NEXUS" data-universe-number="IV"
-     data-universe-from="003" data-universe-to="004"
-     data-universe-accent="#7fe3d2" data-universe-accent-rgb="127, 227, 210"
      data-nexus-exit aria-label="退出宇宙 III，返回主宇宙 Spatial Nexus">
     <span class="nexus-return__arrow" aria-hidden="true">←</span>
     <span class="nexus-return__copy">
-      <small>RETURN TO NEXUS</small>
+      <small>NEXUS</small>
       <b>返回主宇宙</b>
     </span>
     <kbd aria-hidden="true">ESC</kbd>
@@ -100,8 +84,7 @@
     <section class="stage__copy" aria-labelledby="mediaGalaxyTitle">
       <p class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span>THE MEDIA GALAXY / 003</p>
       <h1 class="stage__title" id="mediaGalaxyTitle"><span>媒介</span><em>宇宙</em></h1>
-      <p class="stage__lede">轉動電臺旋鈕，放慢卡帶，<br>聽播放方式怎麼改變音色。</p>
-      <p class="stage__guide"><span class="stage__guide-mark" aria-hidden="true">✳</span>選一顆行星，拖曳尋找聚落。<br>按「試玩」聽差異、收集星章。</p>
+      <section class="orbit-player" aria-label="試聽並比較兩個版本"></section>
       <dl class="stage__stats">
         <div><dt>07</dt><dd>聲音媒介</dd></div>
         <div><dt>42</dt><dd>地表聚落</dd></div>
@@ -127,12 +110,8 @@
     <p class="stage__coords" aria-hidden="true">25.03° N / 121.56° E<br><span>TAIPEI · SIGNAL MAP 003</span></p>
 
     <a class="universe-link" href="classic.html" data-universe-link
-       data-universe-title="藝術音樂" data-universe-sub="THE ART MUSIC GALAXY · 螺旋星系 001"
-       data-universe-code="UNIVERSE I" data-universe-number="I"
-       data-universe-from="003" data-universe-to="001"
-       data-universe-accent="#e8c79e" data-universe-accent-rgb="232, 199, 158"
        aria-label="前往下一個宇宙：藝術音樂">
-      <span class="universe-link__eyebrow">NEXT UNIVERSE</span>
+      <span class="universe-link__eyebrow">NEXT</span>
       <span class="universe-link__name">藝術音樂 <i aria-hidden="true">↗</i></span>
     </a>
   </main>
@@ -147,12 +126,7 @@
             <span class="world-back__arrow" aria-hidden="true">←</span>
             <span>返回行星</span>
           </button>
-          <a class="world-home" href="index.html" data-universe-link data-nexus-exit
-             data-universe-title="星際樞紐" data-universe-sub="SPATIAL NEXUS · 三座宇宙的交會核心"
-             data-universe-code="NEXUS" data-universe-number="IV"
-             data-universe-from="003" data-universe-to="004"
-             data-universe-accent="#7fe3d2" data-universe-accent-rgb="127, 227, 210"
-             aria-label="返回主宇宙 Spatial Nexus">主宇宙 ↗</a>
+          <a class="world-home" href="index.html" data-universe-link data-nexus-exit aria-label="返回主宇宙 Spatial Nexus">主宇宙 ↗</a>
         </div>
         <p class="world-index"><span>MEDIUM</span> <b id="worldIndex">01</b> <em>/ 07</em></p>
         <p class="world-en" id="worldEn">VINYL</p>
@@ -179,20 +153,7 @@
   </noscript>
 
   <script src="audio/manifest.js"></script>
-  <script src="cosmos-player.js"></script>
-  <script src="starfield.js"></script>
-  <script src="planet-renderer.js?v=3"></script>
-  <script src="places.js"></script>
-  <script src="tides.js"></script>
-  <script src="districts.js"></script>
-  <script src="visit.js?v=6"></script>
-  <script defer src="city.bundle.js?v=8"></script>
-  <script src="ear-score.js?v=1"></script>
-  <script src="ear-guide.js?v=1"></script>
-  <script src="ear-chart.js?v=1"></script>
-  <script src="ear-room.js?v=1"></script>
-  <script src="planet-atlas.js?v=8"></script>
-  <script src="universe-nav.js"></script>
-  <script src="media.js?v=6"></script>
+  <script src="atlas.bundle.js?v=1"></script>
+  <script src="media.js?v=8"></script>
 </body>
 </html>

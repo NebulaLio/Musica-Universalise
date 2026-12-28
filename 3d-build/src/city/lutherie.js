@@ -1,11 +1,10 @@
 import * as T from 'three';
 import {V,gold} from './kit.js';
 
-// The violin is built in metres with the tail at y=0, the bridge at y=.158
-// and the scroll at y=.59. The cello uses deeper ribs and a longer endpin.
-function violin(cello){
+// Bake rigid, coloured parts once per instrument. The player only moves
+// the shared geometry and the finger joints during a performance.
+export function instrument(){
   const pos=[],norm=[],rgb=[];
-  const ebony=0x211825,honey=0xd37a2a,cord=0xe8ce99,rose=0x81321b;
   function part(geo,color,x=0,y=0,z=0,grain=false){
     const g=geo.index?geo.toNonIndexed():geo;
     g.translate(x,y,z);
@@ -21,6 +20,19 @@ function violin(cello){
   const tube=(points,r,c,steps=14)=>part(new T.TubeGeometry(new T.CatmullRomCurve3(points),steps,r,6),c);
   const line=(p,q,r,c)=>part(new T.TubeGeometry(new T.LineCurve3(p,q),1,r,7),c);
   const oval=(x,y,z,w,h,d,c)=>part(new T.SphereGeometry(1,12,8).scale(w,h,d),c,x,y,z);
+  function finish(){
+    const g=new T.BufferGeometry();
+    for(const [key,a] of Object.entries({position:pos,normal:norm,color:rgb}))g.setAttribute(key,new T.Float32BufferAttribute(a,3));
+    return g;
+  }
+  return {part,tube,line,oval,finish};
+}
+
+// The violin is built in metres with the tail at y=0, the bridge at y=.158
+// and the scroll at y=.59. The cello uses deeper ribs and a longer endpin.
+function violin(cello){
+  const ebony=0x211825,honey=0xd37a2a,cord=0xe8ce99,rose=0x81321b;
+  const {part,tube,line,oval,finish}=instrument();
   function outline(){
     const s=new T.Shape();
     s.moveTo(0,0);
@@ -81,9 +93,7 @@ function violin(cello){
     tube(spiral,.002,honey,42);
   }
   if(!cello)oval(-.048,.043,.019,.036,.024,.011,ebony);
-  const g=new T.BufferGeometry();
-  for(const [key,a] of Object.entries({position:pos,normal:norm,color:rgb}))g.setAttribute(key,new T.Float32BufferAttribute(a,3));
-  return g;
+  return finish();
 }
 
 export function strings(k,pose,beat,skin,rig){

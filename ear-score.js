@@ -60,22 +60,160 @@
     pad:     [.096,.31, [1,.36,.21,.14,.057,.04,.027], .81, 0],
     chip:    [.002,.008,[1,0,.33,0,.2,0,.143,0,.111,0,.091,0,.077], 1, 0]
   };
-
-  function session(ctx, bpm, beats, marks) {
-    const beat = 60 / bpm;
-    const sec = t => Math.max(0, t * beat);
-    // A repeatable noise source keeps unmodified percussion identical across A/B.
+  function seeded(){
     let seed = 38619;
-    const random = () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
+    return () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
+  }
+
+  // Write the part once. The desk renders the whole take. The street reads only
+  // the next fraction of a beat, routing each event to a musician in the city.
+  function arrange(score,bpm,beats,value,random=seeded()){
+    const beat=60/bpm, marks=[], events=[], fx={echo:.14};
+    function note(colour, key, t, span, level=1, pan=0, bend=0) {
+      if (t>=beats || key===null) return;
+      const event={voice:colour,key,t,span,pan,bend,level};
+      marks.push(event);
+      events.push(event);
+    }
+    function chord(colour, keys, t, span, level=.6, width=.4) {
+      keys.forEach((k,i)=>note(colour,k,t,span,level,width*(2*i/(keys.length-1)-1)));
+    }
+    function line(colour, keys, t, step, span, level=1, pan=0) {
+      keys.forEach((key,i)=>note(colour,key,t+i*step,span,level,pan));
+    }
+    function dust(t, seconds, freq, level, pan=0, type='highpass', part) {
+      if(type==='bandpass'&&seconds<.08)marks.push({voice:'tick',t,span:.053,key:56,level});
+      events.push({voice:'noise',t,seconds,freq,level,pan,type,part,offset:random()*.52});
+    }
+    function kick(t,level=1) {
+      marks.push({voice:'kick',t,span:.24,key:36,level});
+      events.push(marks[marks.length-1]);
+    }
+    function snare(t,level=1) {
+      marks.push({voice:'snare',t,span:.18,key:55,level});
+      dust(t,.224,1650,.97*level,.08,'highpass','snare');
+      note('mallet',55,t,.135,level*.53,.08,-5);
+    }
+    function hat(t,level=.46) {
+      dust(t,.105,6600,level,-.27);
+    }
+    function groove(t,offbeat=false) {
+      kick(t);
+      kick(t+(offbeat?2.5:2),.85);
+      snare(t+1,.8);
+      snare(t+3,.86);
+      for(let i=0;i<8;i++) hat(t+i*.5,i%2 ? .33 : .21);
+    }
+    score({beat,note,line,chord,dust,kick,snare,hat,groove,fx,random},value);
+    return {events,marks,fx,beat};
+  }
+
+  function modulation(ctx,speed,depth){
+    const osc=ctx.createOscillator(), amp=ctx.createGain();
+    osc.frequency.value=speed;
+    amp.gain.value=depth;
+    osc.connect(amp);
+    osc.start();
+    return amp;
+  }
+
+  // Both playback modes share the exact partials, envelopes and pitch bends.
+  // Each street lane already has a panner, so avoid adding a second one there.
+  function instruments(ctx,noise,beat,input=null){
+    const waves=new Map();
+    function place(source,pan,lane){
+      const env=ctx.createGain();
+      env.gain.value=0;
+      source.connect(env);
+      if(lane)for(const destination of lane)env.connect(destination);
+      else{
+        const stereo=ctx.createStereoPanner();
+        stereo.pan.value=pan;
+        env.connect(stereo).connect(input);
+      }
+      return env.gain;
+    }
+    function tone({voice:colour,key,span,pan,bend,level},start,lane,drift){
+      const [rise,tail,partials,body,shake] = colours[colour];
+      if (!waves.has(colour)) {
+        const coeff = Float32Array.of(0,...partials);
+        waves.set(colour,ctx.createPeriodicWave(new Float32Array(coeff.length),coeff));
+      }
+      const osc=ctx.createOscillator(), hold=span*beat;
+      const attack = Math.min(hold*.27,rise), release = Math.min(hold*1.15,tail);
+      osc.setPeriodicWave(waves.get(colour));
+      osc.frequency.setValueAtTime(hz(key),start);
+      if (bend) {
+        osc.frequency.setValueAtTime(hz(key), start+hold*.14);
+        osc.frequency.exponentialRampToValueAtTime(hz(key+bend), start+hold*.58);
+      }
+      if (!lane && shake && hold>.24) {
+        const v=ctx.createOscillator(), depth=ctx.createGain();
+        v.frequency.value = 4.48 + (key%7)*.146;
+        depth.gain.setValueAtTime(0,start);
+        depth.gain.linearRampToValueAtTime(shake,start+Math.min(.3,hold*.65));
+        v.connect(depth).connect(osc.detune);
+        v.start(start);
+        v.stop(start+hold+release);
+      }
+      if(drift){
+        for(const fluctuation of drift)fluctuation.connect(osc.detune);
+        if(lane)osc.onended=()=>{
+          for(const fluctuation of drift)fluctuation.disconnect(osc.detune);
+        };
+      }
+      const gain = place(osc,pan,lane);
+      gain.setValueAtTime(0,start);
+      gain.linearRampToValueAtTime(level,start+attack);
+      gain.exponentialRampToValueAtTime(level*body,start+hold);
+      gain.exponentialRampToValueAtTime(.00002,start+hold+release);
+      osc.start(start);
+      osc.stop(start+hold+release+.002);
+    }
+    function dust({type,freq,pan,level,seconds,offset},s,lane){
+      const n = ctx.createBufferSource(), filter = ctx.createBiquadFilter();
+      n.buffer=noise;
+      filter.type=type;
+      filter.frequency.value=freq;
+      n.connect(filter);
+      const gain = place(filter,pan,lane);
+      gain.setValueAtTime(0,s);
+      gain.linearRampToValueAtTime(level,s+.0015);
+      gain.exponentialRampToValueAtTime(.00001,s+seconds);
+      n.start(s,offset);
+      n.stop(s+seconds);
+    }
+    function kick({level},start,lane){
+      const osc=ctx.createOscillator();
+      osc.frequency.setValueAtTime(154,start);
+      osc.frequency.exponentialRampToValueAtTime(58,start+.052);
+      osc.frequency.exponentialRampToValueAtTime(44,start+.24);
+      const gain=place(osc,0,lane);
+      gain.setValueAtTime(0,start);
+      gain.linearRampToValueAtTime(1.27*level,start+.003);
+      gain.exponentialRampToValueAtTime(.001,start+.32);
+      osc.start(start);
+      osc.stop(start+.33);
+    }
+    return (event,at,lane,drift)=>{
+      if(event.voice==='kick')kick(event,at,lane);
+      else if(event.voice==='noise')dust(event,at,lane);
+      else tone(event,at,lane,drift);
+    };
+  }
+
+  function session(ctx,score,bpm,beats,value){
+    // A repeatable noise source keeps unmodified percussion identical across A/B.
+    const random=seeded();
     const noise = ctx.createBuffer(1, rate, rate);
     const samples = noise.getChannelData(0);
     for (let i=0; i<samples.length; i++) samples[i] = 2*random()-1;
-
+    const {events,marks,beat,fx}=arrange(score,bpm,beats,value,random);
     const input = ctx.createGain();
     const master = ctx.createGain();
     input.connect(master);
     const echoes = ctx.createGain();
-    echoes.gain.value = .14;
+    echoes.gain.value = fx.echo;
     input.connect(echoes);
     for (const [delay, pan, gain] of [[.041,-.67,1],[.067,.72,.84],[.109,-.22,.54],[.173,.45,.32],[.233,-.35,.19]]) {
       const d = ctx.createDelay(), side = ctx.createStereoPanner(), amp = ctx.createGain();
@@ -91,107 +229,19 @@
     low.frequency.value = 17300;
     low.Q.value = -.9;
     master.connect(high).connect(low).connect(ctx.destination);
-    const waves = new Map();
-
-    function place(source, level, pan) {
-      const env = ctx.createGain(), stereo = ctx.createStereoPanner();
-      env.gain.value = level;
-      stereo.pan.value = pan;
-      source.connect(env).connect(stereo).connect(input);
-      return env.gain;
+    if(fx.band){
+      [high.frequency.value,low.frequency.value]=fx.band;
+      high.Q.value=low.Q.value=-3;
     }
-    function lfo(speed, depth) {
-      const osc = ctx.createOscillator(), gain = ctx.createGain();
-      osc.frequency.value = speed;
-      gain.gain.value = depth;
-      osc.connect(gain);
-      osc.start();
-      return gain;
+    if(fx.sweep){
+      low.Q.value=2;
+      low.frequency.setValueAtTime(fx.sweep[0][1],0);
+      for(const [i,hz] of fx.sweep.slice(1))low.frequency.exponentialRampToValueAtTime(hz,i*beat);
     }
-    const drift = [];
-    function note(colour, key, t, span, level=1, pan=0, bend=0) {
-      if (t>=beats || key===null) return;
-      marks.push({voice:colour,key,t,span,pan,bend,level});
-      const [rise,tail,partials,body,shake] = colours[colour];
-      if (!waves.has(colour)) {
-        const coeff = Float32Array.of(0,...partials);
-        waves.set(colour,ctx.createPeriodicWave(new Float32Array(coeff.length),coeff));
-      }
-      const osc=ctx.createOscillator(), start=sec(t), hold=sec(span);
-      const attack = Math.min(hold*.27,rise), release = Math.min(hold*1.15,tail);
-      osc.setPeriodicWave(waves.get(colour));
-      osc.frequency.setValueAtTime(hz(key),start);
-      if (bend) {
-        osc.frequency.setValueAtTime(hz(key), start+hold*.14);
-        osc.frequency.exponentialRampToValueAtTime(hz(key+bend), start+hold*.58);
-      }
-      if (shake && hold>.24) {
-        const v=ctx.createOscillator(), depth=ctx.createGain();
-        v.frequency.value = 4.48 + (key%7)*.146;
-        depth.gain.setValueAtTime(0,start);
-        depth.gain.linearRampToValueAtTime(shake,start+Math.min(.3,hold*.65));
-        v.connect(depth).connect(osc.detune);
-        v.start(start);
-        v.stop(start+hold+release);
-      }
-      for (const fluctuation of drift) fluctuation.connect(osc.detune);
-      const gain = place(osc,0,pan);
-      gain.setValueAtTime(0,start);
-      gain.linearRampToValueAtTime(level,start+attack);
-      gain.exponentialRampToValueAtTime(level*body,start+hold);
-      gain.exponentialRampToValueAtTime(.00002,start+hold+release);
-      osc.start(start);
-      osc.stop(start+hold+release+.002);
-    }
-    function chord(colour, keys, t, span, level=.6, width=.4) {
-      keys.forEach((k,i)=>note(colour,k,t,span,level,width*(2*i/(keys.length-1)-1)));
-    }
-    function line(colour, keys, t, step, span, level=1, pan=0) {
-      keys.forEach((key,i)=>note(colour,key,t+i*step,span,level,pan));
-    }
-    function dust(t, seconds, freq, level, pan=0, type='highpass') {
-      if(type==='bandpass'&&seconds<.08)marks.push({voice:'tick',t,span:.053,key:56,level});
-      const n = ctx.createBufferSource(), filter = ctx.createBiquadFilter();
-      n.buffer=noise;
-      filter.type=type;
-      filter.frequency.value=freq;
-      n.connect(filter);
-      const gain = place(filter,0,pan), s=sec(t);
-      gain.setValueAtTime(0,s);
-      gain.linearRampToValueAtTime(level,s+.0015);
-      gain.exponentialRampToValueAtTime(.00001,s+seconds);
-      n.start(s,random()*.52);
-      n.stop(s+seconds);
-    }
-    function kick(t,level=1) {
-      marks.push({voice:'kick',t,span:.24,key:36,level});
-      const osc=ctx.createOscillator(), start=sec(t);
-      osc.frequency.setValueAtTime(154,start);
-      osc.frequency.exponentialRampToValueAtTime(58,start+.052);
-      osc.frequency.exponentialRampToValueAtTime(44,start+.24);
-      const gain=place(osc,0,0);
-      gain.setValueAtTime(0,start);
-      gain.linearRampToValueAtTime(1.27*level,start+.003);
-      gain.exponentialRampToValueAtTime(.001,start+.32);
-      osc.start(start);
-      osc.stop(start+.33);
-    }
-    function snare(t,level=1) {
-      marks.push({voice:'snare',t,span:.18,key:55,level});
-      dust(t,.224,1650,.97*level,.08);
-      note('mallet',55,t,.135,level*.53,.08,-5);
-    }
-    function hat(t,level=.46) {
-      dust(t,.105,6600,level,-.27);
-    }
-    function groove(t,offbeat=false) {
-      kick(t);
-      kick(t+(offbeat?2.5:2),.85);
-      snare(t+1,.8);
-      snare(t+3,.86);
-      for(let i=0;i<8;i++) hat(t+i*.5,i%2 ? .33 : .21);
-    }
-    return {ctx,beats,beat,sec,note,line,chord,dust,kick,snare,hat,groove,echoes,high,low,lfo,drift,random};
+    const drift=fx.drift?.map(([speed,depth])=>modulation(ctx,speed,depth));
+    const play=instruments(ctx,noise,beat,input);
+    for(const event of events)play(event,Math.max(0,event.t*beat),null,drift);
+    return marks;
   }
 
   // Match sustained loudness between variants while leaving headroom for transients.
@@ -223,20 +273,21 @@
       const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
       if(!Offline)throw new Error('此瀏覽器無法合成聆聽練習。');
       const ctx=new Offline(2,frames,rate);
-      const marks=[];
-      score(session(ctx,bpm,beats,marks),value);
+      const marks=session(ctx,score,bpm,beats,value);
       const buffer=polish(await ctx.startRendering());
       return {marks,buffer,value};
     }
-    lessons.push({id,name,english,title,question,explain,labels,bpm,duration,beats,control,render});
+    const write=value=>arrange(score,bpm,beats,value);
+    const kit=(ctx,noise)=>instruments(ctx,noise,60/bpm);
+    lessons.push({id,name,english,title,question,explain,labels,bpm,duration,beats,control,render,write,kit});
   }
 
   // I · Melody, counterpoint, articulation, cadences, time and phase.
   add('medieval','中世紀','Medieval','旋律下的長音',
     '跟著高音輕哼。低處多了一個不動的音，你的旋律聽起來變了嗎？',
     '先把注意力放在低處，持續低音從頭到尾停在同一個音高。上方的旋律一會兒和它靠攏，一會兒又產生摩擦。試著聽出最後兩條聲音靠在一起的時刻。',
-    ['單聲旋律','加入低音'],66,20,({note,echoes},value)=>{
-      echoes.gain.value=.31;
+    ['單聲旋律','加入低音'],66,20,({note,fx},value)=>{
+      fx.echo=.31;
       const melody=[62,65,64,67,65,64,62,60,62,65,69,67,65,64,62];
       const spans=[1.5,.5,1,2,1,1,2,.5,1.5,1,2,1,1,1,3];
       let at=0;
@@ -250,8 +301,8 @@
   add('renaissance','文藝復興','Renaissance','誰接了下一句',
     '記住開頭的四個音。另一個聲部隔了多久才唱出相同的音形？',
     '一個聲部先走，另一個聲部晚四拍從較低的音區跟上，這種寫法叫模仿。先追著左邊的高音，再把注意力移到右邊，聽兩句旋律如何交織。',
-    ['單一聲部','相隔四拍'],79,24,({note,echoes},value)=>{
-      echoes.gain.value=.25;
+    ['單一聲部','相隔四拍'],79,24,({note,fx},value)=>{
+      fx.echo=.25;
       const tune=[72,76,74,79,76,72,71,74,72,76,74,79,76,74,72,74,69,71,72,67,72,76,74,72];
       tune.forEach((k,i)=>{
         note('pipe',k,i,.9,.82,-.38);
@@ -300,8 +351,8 @@
   add('romantic','浪漫','Romantic','伸縮的時間',
     '輕輕打拍子，聽鋼琴在什麼地方走快，又在哪一個音前放慢？',
     '兩次演奏的音符與總長相同。彈性速度讓樂句先向前流動，再慢下來等待高音，像唱歌時換了一口氣。試著找出兩種版本重新回到同一拍的時刻。',
-    ['穩定速度','彈性速度'],72,24,({note,echoes},value)=>{
-      echoes.gain.value=.23;
+    ['穩定速度','彈性速度'],72,24,({note,fx},value)=>{
+      fx.echo=.23;
       const place=t=>t-value*Math.sin(t*Math.PI/6);
       const keys=[[40,47,52,55,59,64],[36,43,48,52,55,60],[38,45,50,54,57,62],[35,42,47,51,54,59]];
       const theme=[67,66,64,71,72,76,74,69,71,66,63,64];
@@ -422,13 +473,8 @@
   add('electronic','電子','Electronic','打開濾波器',
     '同一串短音越來越亮，音符有變高嗎？試著哼住第一個音。',
     '低通濾波器先削弱高頻，讓短音只剩圓潤的核心。逐漸提高截止頻率，原本藏起來的泛音便愈來愈清楚。每輪音高都相同，變化發生在音色裡。',
-    ['低通固定','逐漸打開'],128,40,({kick,note,low,sec},value)=>{
-      low.frequency.setValueAtTime(580,0);
-      low.Q.value=2;
-      if(value>580)for(const t of [0,20]){
-        low.frequency.exponentialRampToValueAtTime(value,sec(t+14));
-        low.frequency.exponentialRampToValueAtTime(580,sec(t+20));
-      }
+    ['低通固定','逐漸打開'],128,40,({kick,note,fx},value)=>{
+      fx.sweep=[[0,580],[14,value],[20,580],[34,value],[40,580]];
       for(let i=0;i<40;i++){
         kick(i,.89);
         note('bass',42,i+.5,.4,.69);
@@ -484,12 +530,8 @@
   add('radio','廣播','Radio','收音機的邊界',
     '從樂團裡找出最低的貝斯和最高的鈸聲。轉到收音機後，哪一件最清楚？',
     '這裡把聲音限制在約三百到三千赫茲，模擬窄頻廣播的音色。鼓的重量和鈸的亮光一起退後，中音區的旋律依然突出。再切回全頻，聽聽兩端多了什麼。',
-    ['全頻樂團','窄頻廣播'],99,32,({note,hat,kick,snare,high,low},value)=>{
-      if(value){
-        high.frequency.value=bands[value][0];
-        low.frequency.value=bands[value][1];
-        high.Q.value=low.Q.value=-3;
-      }
+    ['全頻樂團','窄頻廣播'],99,32,({note,hat,kick,snare,fx},value)=>{
+      if(value)fx.band=bands[value];
       for(let i=0;i<32;i++){
         hat(i,.5);hat(i+.5,.66);
         if(i%2)snare(i,.68);else kick(i);
@@ -501,8 +543,8 @@
   add('cassette','卡帶','Cassette','音高微微搖晃',
     '盯住鍵盤上方那個長音。哪個版本聽起來像有人在輕轉音高旋鈕？',
     '磁帶轉速稍微變快，音高就會升高。這段用一慢一快的音高起伏模擬轉速不穩的聽感。先跟著和弦哼一個長音，聽琴聲在你的聲音上下輕輕漂移。',
-    ['音高穩定','轉速漂移'],106,32,({note,chord,drift,lfo},value)=>{
-      if(value)drift.push(lfo(.72,value),lfo(5.6,value*5.2/22));
+    ['音高穩定','轉速漂移'],106,32,({note,chord,fx},value)=>{
+      if(value)fx.drift=[[.72,value],[5.6,value*5.2/22]];
       for(let t=0;t<32;t+=4){
         const keys=choose([[45,52,60,64],[41,48,57,60],[43,50,59,62],[40,47,55,59]],t/4);
         chord('pad',keys,t,3.63,.48,.38);
@@ -530,8 +572,8 @@
   add('film','電影','Film','同一幕的兩種結局',
     '想像有人在車站等一班列車。聽這兩段配樂，你覺得列車上有誰？',
     '上方的旋律完全相同。把下方和弦的三音降低半音，大三和弦就轉成小三和弦。聽聽你腦中的故事如何改變，兩種和聲都容得下自己的解讀。',
-    ['大三和弦','小三和弦'],72,20,({note,chord,echoes},value)=>{
-      echoes.gain.value=.22;
+    ['大三和弦','小三和弦'],72,20,({note,chord,fx},value)=>{
+      fx.echo=.22;
       for(let t=0;t<20;t+=4){
         const k=choose([48,41,43,41,48],t/4);
         note('viol',k-12,t,3.85,.69,-.26);
@@ -546,8 +588,8 @@
   add('game','遊戲','Game','一條線藏三個音',
     '耳朵能分清三個音是一起響，還是快到像同時出現嗎？',
     '先讓三個音同時響，再用一個聲部飛快地輪流奏出它們。快速分解和弦能在聲道有限時留下和聲的印象。聽第二種做法裡那層細密的顆粒。',
-    ['和弦齊奏','快速琶音'],136,40,({chord,note,echoes},value)=>{
-      echoes.gain.value=0;
+    ['和弦齊奏','快速琶音'],136,40,({chord,note,fx},value)=>{
+      fx.echo=0;
       for(let t=0;t<40;t+=2){
         const triad=choose([[64,67,71],[60,64,67],[62,66,69],[59,62,66]],t/2);
         if(value){

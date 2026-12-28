@@ -6,7 +6,13 @@
 
 ![主星圖，左側是藝術音樂，右側是流行宇宙，下方是媒介宇宙，中央是創聲星](readme-assets/nexus.webp)
 
-## 從一段十幾秒的音樂開始
+## 先彈兩個音
+
+在[主星圖](https://nebulalio.github.io/Musica-Universalise/)下方按住五線譜滑奏，或按 **A S D F G H J K**。試著同時按 **A** 和 **D**。從 C 大調切到 C 小調，再按一遍。第一個音 Do 沒有變，第三個音 Mi 降低了半音，兩音的距離從四個半音縮成三個。試著只憑耳朵分辨大三度和小三度。
+
+## 接著聽一段樂句
+
+進入任一宇宙，在星圖按 **A** 或 **B** 就能聽同一段樂句的兩個版本。用左右兩顆箭頭換曲。鍵盤可以用 Tab 選行星，按 **L** 試聽或暫停，再按 Enter 進入行星。
 
 在主星圖按 **導覽** 選一條路線，或自由挑一顆行星。三條路線各有七站，跨越藝術音樂、流行與媒介宇宙。每顆行星有一個能動手改的練習，六個地點各給一道不同的聆聽任務。
 
@@ -18,11 +24,12 @@
 
 ![在爵士星球切換兩種八分音符，對著下方的貝斯找後半拍](readme-assets/ear-jazz.webp)
 
-1. 按「試玩」，用 **A**、**B** 在相同進度切換兩種演奏。試著拖動滑桿或點拍格，看看哪一個聲部改變了。想保留調好的版本，按「匯出 WAV」。
-2. 按「聽辨挑戰」聽隨機選出的版本。音符提示會隱藏，答錯可重聽，答對會拿到星章和一個日常練習方法。可接著去下一站，也可回到原地。
-3. 在城市裡按 **L** 或「聽辨室」打開同一個練習。按 **Esc** 回到原本的位置。連結圖示可以複製目前星球與地點，收到連結的人要自己按下「試玩」才會播放。
+1. 在行星按 **L** 或「試奏」，接著試聽的進度練習。用 **A**、**B** 對照，或拖滑桿、點拍格來改動音樂。
+2. 選「循環四拍」，跟著節奏按 **T** 或點「跟著拍子點」。拖進度條可以換段落。在寬螢幕上，外圈和內圈對應兩行樂譜。點圓環可以跳到那一拍。合拍提示受裝置延遲影響，適合抓拍感。
+3. 按「聽辨挑戰」聽隨機選出的版本。音符提示會隱藏，答錯可重聽，答對會拿到星章和一個日常練習方法。可接著去下一站，也可回到原地。
+4. 在城市裡按 **L** 或「聽辨室」打開同一個練習。按 **Esc** 回到原本的位置。連結圖示可複製目前的星球和地點，收到連結的人可以自行選擇何時播放。
 
-聽辨室用 Web Audio 在本機合成 21 段原創練習。匯出的 WAV 是當前練習的 44.1 kHz、16 位元雙聲道版本。原有錄音與城市配樂各自保留。星章存在這個瀏覽器，封鎖本機儲存時只在當前頁面有效。
+聽辨室用 Web Audio 在本機合成 21 段原創練習。「匯出 WAV」會保留目前設定下的完整練習，格式為 44.1 kHz、16 位元雙聲道。星章存在這個瀏覽器，封鎖本機儲存時只在當前頁面有效。
 
 | 中世紀的彩窗與燭台 | 搖滾餐車裡的四拍小鼓 |
 | --- | --- |
@@ -78,7 +85,9 @@
 
 ![暮光琴房，小提琴手的左手按弦，右手握弓](readme-assets/bow.webp)
 
-走近演奏者，聲音會隨你的位置和朝向改變。與居民合奏後，離開也聽得見他們的聲部。每座城有六個聲部，進度會保存在目前的瀏覽器裡。
+到[爵士的午夜地窖](https://nebulalio.github.io/Musica-Universalise/universe-2.html?planet=jazz&site=2)選「漫步城市」。按 **E** 看薩克斯風手，選「只聽」抓住旋律，按 **V** 比較後半拍的位置，按「回到合奏」聽貝斯怎麼襯托這段旋律。關閉交談會回到剛才的站位和視角。
+
+19 座城市把練習中的聲部安排在六個地點。同一個聲部可以從幾處傳來，方向和音量會隨你走動。打開城市聲音後，按 **V** 或地點下方的版本名稱，便能切換 A 和 B。若某個聲部只在 B 版出現，按鈕會標示「B 版獨聽」。中世紀保留七首山城錄音與合奏，當代則用七道石門演示錯拍。每座城的合奏進度會保存在目前的瀏覽器裡。
 
 - 用 `W A S D` 行走、按住 `Shift` 加速，按住滑鼠向左或向右移動，視角會跟著轉。也可以點地面向前走。手機左手推搖桿，右手滑動環視。
 - 靠近居民按 `E` 交談，按 `M` 開地圖。點天氣按鈕能切換晚霞、星夜、雲霧和雨雪。
@@ -108,13 +117,14 @@
 
 1. 進入[創聲星](https://nebulalio.github.io/Musica-Universalise/studio.html)，在「潮汐露臺」按播放。先按鋼片琴旁的 **S** 獨奏，再取消獨奏，聽五個聲部如何疊起來。
 2. 選一個小節並開啟循環。切換到「旋律編輯」，點格子寫入鋼片琴音符，再點一次就能清除。
-3. 想下次接著編，按「儲存」將版本放進這個瀏覽器的「作品集」。要帶到其他編曲軟體，按「下載 MIDI」取得音符資料。
+3. 選「展演模式」，從圓環正上方順時針數 16 個小節。直接點圓環，或用左右方向鍵換小節。按一下「大提琴」獨聽低音，按第二次恢復原有配器。這五個聲部和編曲台的 **S** 鍵共用設定。
+4. 想下次接著編，按「儲存」將版本放進這個瀏覽器的「作品集」。要帶到其他編曲軟體，按「下載 MIDI」取得音符資料。
 
 ## 操作與本機執行
 
 在主星圖拖曳環繞、滾輪縮放，手機可雙指縮放。按 `1`、`2`、`3` 分別前往藝術音樂、流行與媒介宇宙，`4` 進創聲星，`R` 歸位，`?` 開啟導覽。
 
-主星圖需要 WebGL 2。倉庫已附上打包好的入口，在根目錄啟動靜態伺服器，再開啟 [localhost:8000](http://localhost:8000/)。
+3D 星圖和步行場景需要 WebGL 2。未支援時仍可彈奏音階、直接前往三座宇宙和創聲星，並使用圖文現場。網址加上 `?intro=1` 可重看序章。倉庫已附上打包好的入口，在根目錄啟動靜態伺服器，再開啟 [localhost:8000](http://localhost:8000/)。
 
 ```bash
 python -m http.server 8000 --bind 127.0.0.1
@@ -123,12 +133,14 @@ python -m http.server 8000 --bind 127.0.0.1
 <details>
 <summary><strong>開發入口與素材說明</strong></summary>
 
-- [3d-build/src/nexus.js](3d-build/src/nexus.js) 控制主星圖。修改後在 [3d-build/](3d-build/) 執行 `pnpm install` 和 `pnpm build`，重新產生 `nexus.bundle.js`。
+- 在 [3d-build/](3d-build/) 執行 `pnpm install --frozen-lockfile` 和 `pnpm build`，重新產生主星圖、行星、城市和創聲星的發佈檔。修改原始碼後請一併提交建置結果。
+- [主星圖](3d-build/src/nexus.js)和[音階鍵盤](3d-build/src/lib/keyboard.js)可用 `pnpm run nexus` 單獨建置。[宇宙與行星入口](3d-build/src/atlas.js)列出共用的腳本和樣式，執行 `pnpm run atlas` 更新 `atlas.bundle.js` 與 `atlas.bundle.css`。
 - [城市程式](3d-build/src/city/)使用 Three.js。單獨更新城市時，從根目錄執行 `pnpm --dir 3d-build run city` 產生 `city.bundle.js`。有 Playwright 與 Chrome 的環境可執行 `node _tools/check-cities.cjs http://localhost:8000/` 檢查 21 顆行星的 630 條步行路線（往返分開計算）、人物骨架、音訊、觸控與返回流程。
 - [場館配色與開口](3d-build/src/city/venues.js)搭配[藝術音樂](3d-build/src/city/recital.js)、[流行](3d-build/src/city/clubs.js)、[媒介](3d-build/src/city/broadcast.js)三組建築元件。[街道招牌](3d-build/src/city/printworks.js)和[遠景](3d-build/src/city/cityscape.js)使用瀏覽器繪製的材質。
-- [練習音源與參數](ear-score.js)、[126 個地點提示與三條路線](ear-guide.js)、[樂句圖](ear-chart.js)、[聽辨室與 WAV 匯出](ear-room.js)可直接編輯。在有 Playwright 和 Chrome 的環境執行 `node _tools/check-ear.cjs http://localhost:8000/` 可檢查音訊差異、答題、星章、匯出、連結、音樂切換與小螢幕版面。
+- [練習音源與參數](ear-score.js)、[126 個地點提示與三條路線](ear-guide.js)、[樂句圖](ear-chart.js)、[聽辨室與 WAV 匯出](ear-room.js)由行星入口打包。編輯後請重新建置。在有 Playwright 和 Chrome 的環境執行 `node _tools/check-ear.cjs http://localhost:8000/` 可檢查音訊差異、答題、星章、匯出、連結、音樂切換與小螢幕版面。
+- 在倉庫根目錄執行 `node _tools/check-experience.cjs http://localhost:8000/` 可驗證琴鍵、試聽切換、循環與跟拍、城市載入失敗後重試，以及關閉獨聽時的位置。
 - [各城路網](3d-build/src/city/routes.js)記錄入口、岔路、河岸和高程。[路線計算](3d-build/src/city/network.js)也收錄當代既有的石門、棧橋周邊動線。[地形](3d-build/src/city/relief.js)使用半公尺網格，讓地面、玩家和居民共用一份高度資料。
-- [planet-atlas.js](planet-atlas.js) 負責行星與地點選擇，[visit.js](visit.js) 處理現場互動。[studio.js](studio.js) 和 [tides.js](tides.js) 負責創聲星編輯器及播放。
+- [planet-atlas.js](planet-atlas.js) 負責行星與地點選擇，[visit.js](visit.js) 處理現場互動。[studio.js](studio.js) 和 [tides.js](tides.js) 負責創聲星編輯器及播放，執行 `pnpm run studio` 更新 `studio.bundle.js`。
 - [錄音目錄](audio/manifest.json)　·　[第三方元件與錄音說明](THIRD_PARTY_NOTICES.md)
 
 </details>

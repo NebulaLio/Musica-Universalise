@@ -83,29 +83,18 @@ export function craft(k,pose,beat,head,cityId,hold){
       else if(is('sing record')&&s<0)grasp(s,0,1.308+.014*f,.315);
       else grasp(s,x,y,.405,.3);
     }
-  }else if(is('flute sax')){
-    const reed=pose==='sax',tone=reed?gold:0xe8cd92;
-    const a=head.clone().add(V(0,-.02,.129));
-    const p=u=>a.clone().addScaledVector(reed?V(.122,-.6,.27):V(-.571,-.131,.224),u);
-    k.rod(tone,...a.toArray(),...p(1).toArray(),reed?.026:.013);
-    if(reed){
-      k.rod(gold,...p(1).toArray(),.168,.91,.499,.041);
-      k.put('hem',gold,.168,1.026,.52,.169,.283,.168,Math.PI+.356);
-      k.hoop(gold,.168,1.154,.566,.089,true);
-    }
-    for(let j=0;j<10;j++)k.ball(ink,...p(.19+j*.067).toArray(),.027);
-    for(const s of [-1,1]){
-      const q=p(s>0?.279:.616);
-      grasp(s,q.x,q.y+.01*Math.sin(phase+s),q.z);
-    }
   }else if(pose==='drum'){
-    k.pole(wood,0,.774,.449,.265,.372);
-    k.pole(ivory,0,.968,.449,.273,.026);
-    for(let i=0;i<16;i++){
-      const a=i*Math.PI/8;
-      k.pole(gold,.26*Math.cos(a),.782,.449+.26*Math.sin(a),.009,.351);
+    const shell=cityId==='rock'?0x6e2527:wood;
+    k.pole(shell,0,.778,.449,.256,.351);
+    k.pole(ivory,0,.973,.449,.254,.016);
+    for(const y of [.608,.949])k.pole(bronze,0,y,.449,.268,.036);
+    for(let i=0;i<9;i++){
+      const a=i*Math.PI*2/9,c=Math.cos(a),s=Math.sin(a);
+      k.pole(gold,.26*c,.782,.449+.26*s,.008,.336);
+      if(i%3===0)k.rod(ink,0,.364,.449,.263*c,.015,.449+.263*s,.016);
     }
-    k.pole(ink,0,.337,.449,.042,.546);
+    k.pole(bronze,0,.418,.449,.022,.357);
+    k.pole(ink,0,.335,.449,.044,.041);
     for(const s of [-1,1]){
       const y=Math.max(0,pulse*s);
       k.rod(wood,.215*s,1.071+y*.142,.302,.08*s,.991+y*.31,.442,.011);
@@ -113,7 +102,7 @@ export function craft(k,pose,beat,head,cityId,hold){
     }
   }else if(is('piano synth organ')){
     k.box(ink,0,.898,.507,1.42,.178,.47);
-    for(let j=0;j<32;j++)k.box(ivory,(j-15.5)*.039,.958,.748,.037,.086,.043);
+    if(pose!=='piano')for(let j=0;j<32;j++)k.box(ivory,(j-15.5)*.039,.958,.748,.037,.086,.043);
     for(const s of [-1,1])k.box(wood,s*.602,.471,.522,.102,.8,.321);
     for(let n=0;n<38;n++){
       const x=(n-18.5)*.034;
@@ -125,6 +114,10 @@ export function craft(k,pose,beat,head,cityId,hold){
     if(pose==='piano'){
       k.box(wood,0,1.01,.754,1.427,.461,.184);
       k.box(ink,0,1.241,.724,1.47,.069,.278);
+      k.box(wood,0,.441,.742,1.36,.708,.124);
+      k.box(bronze,0,1.076,.653,1.34,.012,.009);
+      k.box(gold,0,1.147,.653,.113,.021,.009);
+      for(let j=-1;j<=1;j++)k.box(bronze,.071*j,.134,.591,.04,.021,.194,.084);
     }
     for(const s of [-1,1])touch(s,s*.174+.094*Math.sin(phase*.45+s),1.012+.044*Math.max(0,s*f),.392);
   }else{

@@ -127,12 +127,25 @@ dialog p{color:var(--quiet);font-size:.91em}
 #toast:empty{display:none}
 #toast button{pointer-events:auto;text-decoration:underline}
 @media(max-width:840px){#toast{bottom:auto;top:12%;max-width:95vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
-#rings{position:absolute;width:min(40vw,60vh);aspect-ratio:1;left:5vw;top:46%;translate:0 -50%}
-.performing{--stage:90svh}
+/* Keep the same centre for the clock and the five players. */
+.hero{--diameter:min(40vw,60svh);--cx:calc(5vw + var(--diameter) / 2);--cy:48%}
+#rings{position:absolute;width:var(--diameter);height:var(--diameter);left:var(--cx);top:var(--cy);translate:-50% -50%;cursor:crosshair;touch-action:manipulation;border-radius:50%}
+#rings:focus-visible{outline:1px solid var(--accent)}
+.concert-parts{display:none;position:absolute;top:calc(var(--cy) + var(--diameter) / 2);left:var(--cx);translate:-50% 0;font-size:clamp(12px,min(1.05vw,1.66vh),30px);gap:.5em}
+.performing .concert-parts{display:flex}
+.concert-parts button{display:flex;align-items:center;justify-content:center;gap:.45em;min-height:max(44px,2.8em);padding:0 .75em;background:#030b12ad;border-block:1px solid #d3fffc30}
+.concert-parts button::before{content:"";width:.5em;aspect-ratio:1;border-radius:50%;background:var(--tint)}
+.concert-parts button[aria-pressed=true]{background:var(--tint);color:#0a1519}
+.concert-parts button[aria-pressed=true]::before{background:currentColor}
+@media(max-width:440px){
+  .concert-parts{width:94vw;justify-content:center;gap:3px}
+  .concert-parts button{padding:0 clamp(3px,1.7vw,8px);gap:.25em}
+}
+.performing{--controls:max(10svh,64px);--stage:calc(100svh - var(--controls))}
 .performing .stage-art{height:100svh}
 .performing .work,.performing :is(.identity,nav,#reset,.modes){display:none}
-.performing .transport{justify-content:center}
-.performing .desk{min-height:10svh}
+.performing .transport{justify-content:center;height:calc(var(--controls) - 1px);min-height:0;padding:0}
+.performing #show{z-index:3;top:max(8px,2svh);bottom:auto}
 .performing .stage-art::after{background:linear-gradient(#070e1570,transparent 23%,transparent 60%,#070e1599 83%,#070e15 91%)}
 @media (max-width:1080px){
   :root{--margin:3.5vw;--rail:240px}
@@ -179,11 +192,11 @@ dialog p{color:var(--quiet);font-size:.91em}
   .edit-info p{display:none}
   .page{gap:.35em}
   .piano{margin-top:10px;height:max(320px,40svh);grid-template-columns:2.1em repeat(8,1fr)}
-  .performing{--stage:88svh}
+  .performing{--controls:max(12svh,62px)}
   .performing .stage-art::after{background:linear-gradient(#070e1560,transparent 62%,#070e15 89%)}
-  .performing #rings{left:50%;top:49%;translate:-50% -50%;width:min(84vw,53svh)}
+  .hero{--diameter:min(84vw,53svh);--cx:50%;--cy:49%}
   .performing .transport{display:flex}
-  .performing .desk{min-height:12svh}
+
 }
 @media(max-width:370px){
   .venues button{font-size:11px}
@@ -195,6 +208,18 @@ dialog p{color:var(--quiet);font-size:.91em}
 @media(max-height:650px) and (min-width:841px){
   :root{--stage:340px}
   .identity h1{font-size:44px}
+}
+@media(max-aspect-ratio:4/5) and (min-height:480px){
+  .performing .hero{--cy:45%}
+  .concert-parts{top:auto;bottom:5svh}
+}
+@media(max-height:540px) and (min-width:500px){
+  .performing{--controls:56px}
+  .performing header{height:44px;min-height:0}
+  .performing #show{top:5px}
+  .performing .hero{--diameter:min(52vw,calc(var(--stage) - 46px));--cx:31%;--cy:calc(50% + 22px)}
+  .concert-parts{flex-direction:column;left:calc(var(--cx) + var(--diameter) / 2 + 1.4em);top:var(--cy);translate:0 -50%;gap:2px}
+  .concert-parts button{justify-content:start;min-height:clamp(30px,12svh,44px)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 

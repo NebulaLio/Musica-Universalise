@@ -55,6 +55,13 @@ body .stage__stats dd { color:#e5e2efb5 }
 body .media-gridlines { opacity:.11 }
 body.in-orbit :is(.stage,.topbar) { opacity:0; transition:opacity .35s }
 body.in-orbit .stage * { animation-play-state:paused }
+@media(min-width:1750px) and (min-height:900px) {
+  body .planet {--diameter:min(11svh,calc(var(--size) + 3vw))}
+}
+@media(min-width:2640px) and (min-height:1350px) {
+  body .planet {--diameter:min(11svh,calc(var(--size) * 2 + 2.5vw))}
+  body.is-ready .planet .planet__meta {top:calc(100% + .72vw);gap:.27vw}
+}
 @media(max-width:760px) {
   body .planet { --diameter:clamp(41px,min(calc(var(--size) * .99),14vw,7.5svh),70px) }
   body.is-ready .planet .planet__meta { top:calc(100% + 8px) }
@@ -366,11 +373,9 @@ body .core__label { text-shadow:0 0 4px #080412,0 1px 4px #080412; color:#fff9 }
   body.is-ready * { transition-delay:0s !important }
 }
 @media (max-width:1080px), (max-height:700px) {
-  .stage .universe-link { bottom:18px; right:18px }
   .stage .stage__hint, .stage .stage__coords { display:none }
 }
 @media (max-width:760px) {
-  .stage .universe-link { bottom:12px; right:12px; min-height:40px }
   .stage .stage__lede { color:#ece8f5b8 }
   .atlas-title small { letter-spacing:.06em }
   .atlas-globe { width:min(78vw,36svh) }
@@ -379,7 +384,7 @@ body .core__label { text-shadow:0 0 4px #080412,0 1px 4px #080412; color:#fff9 }
   .atlas-place .place-copy { margin:10px 0 }
 }
 @media (max-width:375px) {
-  .atlas-title small,.stage .universe-link__eyebrow,.brand__zh { display:none }
+  .atlas-title small,.brand__zh { display:none }
   .topbar { padding:14px 12px }
   .topbar .brand__en { letter-spacing:.04em }
 }
@@ -392,8 +397,6 @@ body .core__label { text-shadow:0 0 4px #080412,0 1px 4px #080412; color:#fff9 }
   .stage .stage__copy { top:50% }
 }
 @media (max-height:545px) and (orientation:landscape) {
-  .stage .universe-link,body .nexus-return { bottom:8px; min-height:34px; padding:6px 9px }
-  .stage .universe-link__eyebrow,.nexus-return__copy small,.nexus-return kbd,.topbar .topbar__count { display:none }
   body .topbar { padding:10px 18px }
   .atlas { --head:50px }
   .atlas-body { align-items:start }

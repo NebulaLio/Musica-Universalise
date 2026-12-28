@@ -48,8 +48,8 @@
         </div>
         <div class="atlas-audio"><div data-world-audio></div></div>
         <div class="atlas-actions">
+          <button type="button" class="atlas-ear" aria-haspopup="dialog" aria-keyshortcuts="L" title="開啟聽辨室（L）"></button>
           <button type="button" class="atlas-visit"><span></span><i>↗</i></button>
-          <button type="button" class="atlas-ear" aria-haspopup="dialog"></button>
         </div>
         <button type="button" class="atlas-enter"><span></span><i>→</i></button>
       </section>
@@ -78,6 +78,7 @@
         button.dataset.ring=world.planet.ring;
       });
       this.district=new DistrictVisit(this);
+      this.preview=new MusicLab.OrbitPlayer(this);
       this.find('.atlas-ear').onclick=()=>{
         this.cancelFlight();
         MusicLab.open(this);
@@ -88,7 +89,7 @@
           const world=this.worlds[i],done=MusicLab.earned(world.id);
           total+=Number(done);
           button.classList.toggle('has-ear-star',done);
-          button.setAttribute('aria-label',world.name+' · '+world.years+'，探索六個地點，試玩'+MusicLab.topics[world.id]+(done?'，聽辨已完成':''));
+          button.setAttribute('aria-label',world.name+' · '+world.years+'，探索六個地點，試奏'+MusicLab.topics[world.id]+(done?'，聽辨已完成':''));
         });
         const count=document.querySelector('[data-star-count]');
         if(count)count.textContent=total+'/7';
@@ -116,6 +117,10 @@
           return;
         }
         if(e.target.closest('.atlas-audio')) return;
+        if(e.code==='KeyL'&&!e.isComposing&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+          if(!e.repeat&&!this.closing)this.find('.atlas-ear').click();
+          e.preventDefault();return;
+        }
         const dir={ArrowRight:1,ArrowLeft:-1,ArrowDown:1,ArrowUp:-1}[e.key];
         if (!dir) return;
         e.preventDefault();
@@ -128,7 +133,7 @@
       if(destination!==-1){
         const number=Number(params.get('site'));
         const site=Number.isInteger(number)&&number>=1&&number<=6?number-1:0;
-        // Wait for the deferred city script and the universe's intro controls.
+        // Wait for the universe’s intro controls.
         // Arrival is silent. Only a gesture on the planet starts a practice.
         const arrive=()=>{
           if(this.el.open)return;
@@ -222,7 +227,6 @@
     }
 
     open(index,branch=0,returning=false) {
-      window.MusicaStreet?.preload?.();
       this.title=document.title;
       this.el.showModal();
       this.el.inert=false;
@@ -306,6 +310,9 @@
     }
 
     display(index,site,returning=false) {
+      if(this.index!==index)this.studyValue=undefined;
+      this.preview.pause(index);
+      this.studyValue=this.preview.transport?.value??this.studyValue;
       cancelAnimationFrame(this.spin);
       this.spin=0;
       const savedAngle=returning && this.index===index && this.active===site ? this.angle : null;
@@ -335,14 +342,14 @@
       if(!this.world)return;
       const id=this.world.id,button=this.find('.atlas-ear');
       const done=MusicLab.earned(id);
-      button.innerHTML=MusicLab.wave+'<span>試玩 · '+MusicLab.topics[id]+'</span>'+(done?'<i class="stamp" aria-hidden="true">✦</i>':'');
-      button.setAttribute('aria-label','試玩'+MusicLab.topics[id]+'，開啟聽辨室'+(done?'，已獲星章':''));
+      button.innerHTML=MusicLab.wave+'<span>試奏 · '+MusicLab.topics[id]+'</span>'+(done?'<i class="stamp" aria-hidden="true">✦</i>':'');
+      button.setAttribute('aria-label','試奏'+MusicLab.topics[id]+'，開啟聽辨室'+(done?'，已獲星章':''));
     }
     makeNodes() {
       const tilt=PlanetRenderer.tilt(this.world.id);
       this.cos=Math.cos(tilt);
       this.sin=Math.sin(tilt);
-      this.walks=window.MusicaStreet?.distances(this.world.id);
+      this.walks=PlanetAtlas.distances(this.world.id);
       this.coords=[-48,0,48,132,180,228].map((lon,i)=>[rad(lon),rad([3,27,-16,9,-24,19][i]+3*Math.sin(i+this.index))]);
       this.nav.innerHTML='<svg aria-hidden="true" viewBox="0 0 100 100"><path class="route"/><path class="route"/></svg>';
       this.sites.replaceChildren();
@@ -404,7 +411,7 @@
       this.find('#place-title').textContent=site.name;
       this.find('.place-copy p').textContent=site.story;
       this.find('.on-air').textContent=site.roles[0]+site.work[0];
-      this.find('.atlas-visit span').textContent=window.MusicaStreet?'漫步城市':'走進現場';
+      this.find('.atlas-visit span').textContent='漫步城市';
       this.find('.atlas-enter span').textContent='探索'+this.world.worldName+'的音樂';
       this.find('.atlas-flip').textContent=(i>=3?'轉到正面':'轉到背面')+' ↻';
       if(!reduced.matches) this.find('.place-art').animate([{opacity:.45},{opacity:1}],{duration:260});
@@ -416,6 +423,7 @@
       this.cancelFlight();
       cancelAnimationFrame(this.spin);
       this.spin=0;
+      this.preview.release();
       this.district.open();
     }
 
@@ -446,6 +454,7 @@
 
     enter() {
       if(this.closing) return;
+      this.preview.release();
       this.inRoom=true;
       this.close(true);
       this.openWorld(this.world.id,this.buttons[this.index],this.active%3);

@@ -1,25 +1,35 @@
-import {noteAt} from './band.js';
+import {Ensemble} from './ensemble.js';
 import {phrase} from './chamber.js';
 import {clamp} from './plan.js';
 import {ValleyScore} from './score.js';
 
-// Six eight-step parts. A nearby player is audible before they join the score.
+// Contemporary keeps its own six eight-step parts and seven phasing gates.
 const parts=[
   [12,0,19,0,16,0,19,0],[0,7,0,14,0,12,0,9],
   [-12,0,0,0,-5,0,0,0],[24,0,0,19,0,0,16,0],
   [4,0,0,0,7,0,0,0],[0,0,12,0,0,14,16,19]
 ];
-const modes=[
-  [0,0,-2,-5],[0,5,7,0],[0,-2,-4,-5],[0,5,0,7],
-  [0,-4,-5,3],[0,2,-2,5],[0,-5,2,-3]
-];
 
 export class CitySound{
-  constructor(city,scoreButton){
+  constructor(city,scoreButton,atlas){
     this.city=city;
     this.scoreButton=scoreButton;
     this.on=false;
-    this.beat=30/(city.bpm||[66,79,102,94,72,86,90][city.seed]);
+    this.atlas=atlas;
+    this.lesson=MusicEtudes[city.id];
+    this.beat=30/this.lesson.bpm;
+  }
+  change(value){
+    if(!this.ensemble)return;
+    const {control:c,labels}=this.lesson;
+    this.atlas.studyValue=value;
+    this.ensemble.select(value);
+    if(this.solo!=null&&!this.ensemble.audible(this.solo))this.solo=null;
+    this.onChange?.();
+    const caption=value===c.a?'A · '+labels[0]:value===c.b?'B · '+labels[1]:'自訂 · '+(c.kind==='scale'?c.format(value):value);
+    this.scoreButton.textContent=caption;
+    this.scoreButton.title='目前播放 '+caption+'，切換至 '+labels[value===c.a?1:0]+'（V）';
+    this.scoreButton.setAttribute('aria-label',this.scoreButton.title);
   }
   start(player){
     if(!this.ac){
@@ -36,6 +46,7 @@ export class CitySound{
       const loop=ac.createBufferSource();loop.buffer=noise;loop.loop=true;
       this.low=ac.createBiquadFilter();this.low.frequency.value=350;
       loop.connect(this.low).connect(this.wind);loop.start();
+      const street=this.city.id!=='medieval'&&this.city.id!=='contemporary';
       let instruments=this.bus;
       if(this.city.id==='medieval'&&this.scoreButton){
         instruments=ac.createGain();
@@ -43,10 +54,18 @@ export class CitySound{
         instruments.connect(this.bus);
         this.score=new ValleyScore(ac,this.bus,instruments,this.scoreButton);
       }
-      this.lanes=parts.map(()=>{
+      this.lanes=this.city.sites.map(()=>{
         const gain=ac.createGain(),pan=ac.createStereoPanner();
-        gain.gain.value=0;gain.connect(pan).connect(instruments);return {gain,pan};
+        gain.gain.value=0;gain.connect(pan);
+        if(!street)pan.connect(instruments);
+        return {gain,pan};
       });
+      if(street){
+        this.ensemble=new Ensemble(ac,this.lesson,noise,this.bus,this.lanes);
+        const c=this.lesson.control;
+        this.change(this.atlas.studyValue??c.b);
+        this.scoreButton.onclick=()=>this.change(this.ensemble.value===c.a?c.b:c.a);
+      }
       this.next=0;this.step=0;
     }
     if(this.score&&player)this.score.locate(player,this.city.sites,this.city.roomAt(player.x,player.z));
@@ -58,6 +77,7 @@ export class CitySound{
     const ac=this.ac;
     if(!ac)return;
     this.score?.enable(on);
+    if(this.ensemble)this.scoreButton.hidden=!on;
     try{
       if(on)await ac.resume();else await ac.suspend();
     }catch(error){
@@ -69,6 +89,7 @@ export class CitySound{
     const ac=this.ac;
     this.on=false;
     this.score?.dispose();
+    if(this.scoreButton)this.scoreButton.onclick=null;
     this.ac=null;
     ac?.close();
   }
@@ -82,6 +103,12 @@ export class CitySound{
   }
   cue(i){
     if(!this.on)return;
+    if(this.ensemble){
+      // Bring the resident's real part forward instead of layering an unrelated
+      // arpeggio over the groove. Return to the street mix after two beats.
+      this.spot=i;this.spotUntil=this.ac.currentTime+4*this.beat;
+      return;
+    }
     const room=this.city.rooms[i];
     if(room?.job==='rope'||room?.fixture==='bells'){
       this.chime(this.bus,50,this.ac.currentTime+.03,.28);
@@ -117,59 +144,39 @@ export class CitySound{
       this.note(out,key+12*Math.log2(ratio),at,len,amp*volume);
     }
   }
-  sustained(out,pitch,at,length,shape){
+  chant(out,pitch,at,length){
     const ac=this.ac,env=ac.createGain(),v=ac.createOscillator();
-    this.waves??={};
-    const harmonics={
-      chant:[1,.51,.1,.055,.18,.095,.023,.012],flute:[1,.12,.024],
-      trumpet:[1,.78,.54,.43,.22,.08],sax:[1,.71,.24,.22,.37,.09],
-      organ:[1,.81,.04,.55,.018,.13],bow:[1,.52,.36,.23,.19,.116,.07],
-      synth:[1,.18,.51,.06,.27,.01,.08]
-    };
-    const a=harmonics[shape]||harmonics.chant;
-    this.waves[shape]??=ac.createPeriodicWave(new Float32Array(a.length+1),Float32Array.from([0,...a]));
-    v.setPeriodicWave(this.waves[shape]);v.frequency.value=440*2**((pitch-69)/12);
+    this.chantWave??=ac.createPeriodicWave(new Float32Array(9),Float32Array.of(0,1,.51,.1,.055,.18,.095,.023,.012));
+    v.setPeriodicWave(this.chantWave);v.frequency.value=440*2**((pitch-69)/12);
     env.gain.setValueAtTime(.0001,at);
     env.gain.linearRampToValueAtTime(.137,at+Math.min(.165,length*.23));
     env.gain.linearRampToValueAtTime(.102,at+length*.79);
     env.gain.exponentialRampToValueAtTime(.0001,at+length);
     v.connect(env).connect(out);v.start(at);v.stop(at+length+.012);
   }
-  concert(i,n,root,at){
+  abbey(i,n,at){
     const out=this.lanes[i].gain,room=this.city.rooms[i],beat=this.beat;
-    const melodic=['lute','electric','guitar','bass','organ','bow','drum','decks','harp','flute','trumpet','sax','piano','synth','chant','rope','sing','voice'];
-    const role=melodic.includes(room.job)?room.job:room.partner;
-    const med=this.city.id==='medieval';
-    const pitch=med?50+[0,2,3,5,7,5,3,2][(n>>2)%8]:root+noteAt(n/2);
-    if(role==='rope'){
+    const pitch=50+[0,2,3,5,7,5,3,2][(n>>2)%8];
+    if(room.job==='rope'){
       if(n%12===0)this.chime(out,50+(n%24===0?0:7),at,.164);
-    }else if(role==='chant'||role==='voice'||role==='sing'){
+    }else if(room.job==='chant'||room.partner==='chant'){
       if(n%4===0){
-        this.sustained(out,pitch,at,beat*4.08,'chant');
-        this.sustained(out,pitch+(i===0?12:7)+.045,at+.037,beat*4.08,'chant');
+        this.chant(out,pitch,at,beat*4.08);
+        this.chant(out,pitch+(i===0?12:7)+.045,at+.037,beat*4.08);
       }
-    }else if(role==='drum'||role==='decks'||role==='dance'){
-      if(!(n%2)){
-        const kick=this.ac.createOscillator(),vol=this.ac.createGain();
-        kick.frequency.setValueAtTime(role==='drum'?202:131,at);
-        kick.frequency.exponentialRampToValueAtTime(role==='drum'?77:43,at+.12);
-        vol.gain.setValueAtTime(.38,at);
-        vol.gain.exponentialRampToValueAtTime(.0001,at+.31);
-        kick.connect(vol).connect(out);kick.start(at);kick.stop(at+.33);
-      }else this.note(out,root-12+(n%4===3?7:0),at,beat*1.31,.23,'triangle');
-    }else if(['guitar','electric','bass','lute','harp','piano'].includes(role)){
-      const bass=role==='bass',pluck=role==='lute'||role==='harp';
-      const p=pitch+(pluck?[0,7,12,7][n%4]:bass?-12:0);
-      this.note(out,p,at,beat*(pluck?3.44:2.56),.194,role==='harp'?'sine':'triangle');
+    }else{
+      const p=pitch+[0,7,12,7][n%4];
+      this.note(out,p,at,beat*3.44,.194,room.partner==='harp'?'sine':'triangle');
       this.note(out,p+12,at+.012,beat*1.36,.062);
-      if(!bass&&!pluck&&n%2===0)this.note(out,p+7,at+.026,beat*2.57,.088);
-    }else if(!(n%2)){
-      this.sustained(out,pitch+(role==='organ'?0:12),at,beat*2.14,role);
     }
   }
   mix(p,heard,wet){
     if(!this.on)return;
     const now=this.ac.currentTime;
+    // Sub-frame pan changes are inaudible. Avoid rescheduling 15 AudioParams
+    // 120 times a second and keep a comfortable look-ahead at low frame rates.
+    if(now<this.updateAt)return;
+    this.updateAt=now+.028;
     const room=this.city.roomAt(p.x,p.z);
     if(this.score){
       this.score.locate(p,this.city.sites,room);
@@ -181,35 +188,50 @@ export class CitySound{
     this.low.frequency.setTargetAtTime(230+wet*1370,now,.55);
     const sites=this.city.sites;
     const atDesk=Math.hypot(p.x-sites[3][0],p.z-sites[3][1])<10;
+    const height=this.city.height(p.x,p.z);
     this.lanes.forEach(({gain,pan},i)=>{
       const r=this.city.rooms[i],source=r?.form?r.point(-.96,.74):sites[i];
       const dx=source[0]-p.x,dz=source[1]-p.z;
-      const dist=Math.hypot(dx,dz,r?.form?r.y-this.city.height(p.x,p.z):0);
+      const dist=Math.hypot(dx,dz,r?.form?r.y-height:0);
       const balance=(dx*Math.cos(p.yaw)+dz*Math.sin(p.yaw))/Math.max(5,dist);
       // Keep both gate voices in earshot at the calibration desk, even after synchronising.
       const echo=this.city.style==='orbit'&&i===0&&(this.phase>0||atDesk) ? .54 : 0;
-      gain.gain.setTargetAtTime((hall?.115:room?.form&&room.site!==i?.24:1)*(.04+Math.max(echo,heard.has(i)?.51:0,.88*clamp(1-dist/20,0,1))),now,.14);
+      const near=clamp(1-dist/20,0,1);
+      const amount=this.ensemble
+        ? .26/this.ensemble.counts[i]+(heard.has(i) ? .21 : 0)+.56*near
+        : .04+Math.max(echo,heard.has(i) ? .51 : 0,.88*near);
+      const throughWall=room?.form&&room.site!==i;
+      const level=amount*(hall ? .115 : throughWall ? (this.ensemble ? .64 : .24) : 1);
+      const mix=this.solo!=null ? (this.solo===i?1.15:0)
+        : now<this.spotUntil ? (this.spot===i?1.15:level*.46) : level;
+      gain.gain.setTargetAtTime(mix,now,this.solo!=null ? .034 : .14);
       pan.pan.setTargetAtTime(balance*.75,now,.1);
     });
     this.next=Math.max(this.next,now+.009);
     while(this.next<now+.13){
-      const n=this.step++,seed=this.city.seed;
-      if(hall&&n%2===0)phrase(this,room.site,n>>1,this.next);
-      if(this.score && this.score.ensemble.target===0 && this.score.ensemble.gain.value===0){
-        // Keep the performers' clock running without synthesising muted parts.
+      const n=this.step++;
+      if(this.ensemble){
+        this.ensemble.step(n,this.next,this.beat);
         this.next+=this.beat;
         continue;
       }
-      const base=48+[2,5,0,7,1,4,2][seed]+modes[seed][(n>>3)%4];
+      if(hall&&n%2===0)phrase(this,room.site,n>>1,this.next);
+      if(this.score){
+        // Keep the performers' clock running without synthesising muted parts.
+        if(this.score.ensemble.target||this.score.ensemble.gain.value){
+          this.lanes.forEach((_,i)=>this.abbey(i,n,this.next));
+        }
+        this.next+=this.beat;
+        continue;
+      }
+      const base=50+[0,-5,2,-3][(n>>3)%4];
       parts.forEach((line,i)=>{
-        if(this.city.style!=='orbit'){this.concert(i,n,base,this.next);return;}
-        let interval=line[(n+((i*seed)%4))%8];
+        const interval=line[(n+(i%2)*2)%8];
         if(!interval)return;
-        if((seed===0||seed===4)&&interval===16)interval--;
         this.note(this.lanes[i].gain,base+interval,this.next,[1.65,1.95,3.1,1.25,3.3,1.29][i],
-          [.21,.13,.23,.086,.11,.13][i],(seed+i)%3===0?'triangle':'sine');
+          [.21,.13,.23,.086,.11,.13][i],i%3===0?'triangle':'sine');
       });
-      if(this.city.style==='orbit' && n%2===0){
+      if(n%2===0){
         // The seven gates split a repeating phrase by up to one quarter note.
         const key=base+[19,24,21,16][(n>>1)%4];
         this.note(this.lanes[0].gain,key,this.next,.47,.13);

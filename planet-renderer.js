@@ -252,13 +252,13 @@
     lookup=texture=null;
     target.append(canvas);
     const size = Math.min(2160,Math.ceil(target.clientWidth * devicePixelRatio));
-    const start = performance.now();
+    const start = performance.now() - 1000*(current.time||0);
     let last = -Infinity;
     function tick(now) {
-      if (!reduced) motion = requestAnimationFrame(tick);
+      if (!reduced && !current.still) motion = requestAnimationFrame(tick);
       if (now - last < 41 || document.hidden) return;
       last = now;
-      const t = (now-start)/1000;
+      const t = current.time = (now-start)/1000;
       render(world,size,t,current.turn);
     }
     tick(start);
@@ -272,6 +272,11 @@
       current = {world,target,turn:0};
       if (ready) begin();
       else if (!motion) motion=requestAnimationFrame(drawSoftware);
+    },
+    audition(on) {
+      if (!current) return;
+      current.still=on;
+      if (ready) begin();
     },
     rotate(turn) {
       if (!current) return;

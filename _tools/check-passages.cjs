@@ -166,6 +166,22 @@ const base = process.argv[2] || 'http://127.0.0.1:8099/';
     const editor=await page.locator('.piano').boundingBox();
     assert(editor.y>=0 && editor.y+editor.height<=844);
     await page.click('#show');
+    const dial=page.locator('#rings'),bounds=await dial.boundingBox();
+    assert(bounds.width>=250&&bounds.x>=0&&bounds.y>=0);
+    if(await page.getAttribute('#loop','aria-pressed')!=='true')await page.click('#loop');
+    for(let i=0;i<16;i++){
+      const a=(i+.5)*Math.PI/8;
+      await dial.click({position:{x:bounds.width*(.5+.36*Math.sin(a)),y:bounds.height*(.5-.36*Math.cos(a))}});
+      assert.equal(await page.evaluate(()=>Math.floor(Tides.step/8)),i);
+    }
+    await dial.press('Home');await dial.press('ArrowRight');
+    assert.equal(await page.evaluate(()=>Math.floor(Tides.step/8)),1);
+    const parts=page.locator('.concert-parts button');
+    for(let i=0;i<5;i++){
+      await parts.nth(i).click();
+      assert.deepEqual(await page.evaluate(()=>Tides.enabled),Array.from({length:5},(_,n)=>i===n));
+    }
+    await parts.last().click();
     await page.keyboard.press('Escape');
     assert(await page.isVisible('.editing'));
     assert.deepEqual(failures,[]);

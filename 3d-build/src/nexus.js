@@ -1,3 +1,4 @@
+import { mountKeyboard } from './lib/keyboard.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -96,7 +97,7 @@ const CORE_INFO = {
   numeral: '00',
   title: '創聲星',
   en: 'BETWEEN TIDES',
-  desc: '在創聲星上，把五個聲部編成自己的《潮汐之間》。'
+  desc: '選一顆星球，聽聽節奏、和聲與音色如何改變一首曲子。'
 };
 
 /* ------------------------------------------------------------
@@ -111,23 +112,14 @@ const dom = {
   loadBar: $('#loadBar'),
   loadStatus: $('#loadStatus'),
   enterBtn: $('#enterBtn'),
-  skipBtn: $('#skipBtn'),
   soundBtn: $('#soundBtn'),
   guideBtn: $('#guideBtn'),
   guide: $('#guide'),
   resetBtn: $('#resetBtn'),
   nodeLabels: $('#nodeLabels'),
-  readout: $('#readout'),
-  readoutNumeral: $('#readoutNumeral'),
-  readoutEn: $('#readoutEn'),
-  readoutTitle: $('#readoutTitle'),
   readoutDesc: $('#readoutDesc'),
-  enterUniverse: $('#enterUniverse'),
   cursor: $('#cursor'),
   cursorLabel: $('#cursorLabel'),
-  fps: $('#fps'),
-  renderInfo: $('#renderInfo'),
-  warpFlash: $('#warpFlash'),
   announcer: $('#statusAnnouncer')
 };
 
@@ -170,14 +162,11 @@ const state = {
   elapsed: 0,
   activeNode: null,
   startedAt: performance.now(),
-  qualityReduced: false,
   cursor: { x: innerWidth / 2, y: innerHeight / 2, tx: innerWidth / 2, ty: innerHeight / 2, magnet: null },
   fps: 60,
   frameCount: 0,
   fpsTime: 0,
-  qualityLevel: 0,
   softwareRenderer: false,
-  lowFpsWindows: 0,
   // Adaptive-resolution controller
   renderScale: 1,
   frameMs: 16.7,
@@ -211,7 +200,20 @@ let orbitFrame;
 let bloomPass;
 let finalPass;
 let outputPass;
-let audioEngine;
+let audioEngine, audioContext, fieldHeight=innerHeight;
+function getAudioContext(){
+  if(!AudioContextSupported())return null;
+  try {return audioContext??=new (window.AudioContext||window.webkitAudioContext)();}
+  catch {return null;}
+}
+const muteKeys=mountKeyboard(document.getElementById('instrument'),{
+  context:getAudioContext,
+  enabled:()=>!state.warping&&!document.hidden&&!dom.guide.classList.contains('is-open'),
+  response:i=>{
+    if(!REDUCED)state.audio=Math.max(state.audio,.62+i*.045);
+    state.lastInteraction=state.elapsed;
+  }
+});
 let glowTexture;
 let flareTexture;
 let starfield;
@@ -241,6 +243,7 @@ const qs = new URLSearchParams(location.search);
 const forcedQuality = (qs.get('quality') || '').toLowerCase();
 // Returning from a universe reloads the page; skip the overture so the way
 // home feels like a step back rather than a full reload.
+if(qs.has('intro'))document.body.classList.add('show-prologue');
 const FAST_RETURN = qs.get('fast') === '1';
 const SOFTWARE_HINTS = /swiftshader|llvmpipe|software|basic render/i;
 
@@ -1224,15 +1227,12 @@ function buildNodeLabels() {
     label.type = 'button';
     label.className = 'node-label';
     label.dataset.node = node.data.id;
-    label.dataset.magnetic = '';
-    label.dataset.cursorLabel = `ENTER · ${node.data.title}`;
     label.style.setProperty('--node-accent', node.data.accent);
     label.setAttribute('aria-label', `進入宇宙 ${node.data.numeral}，${node.data.title}`);
     label.innerHTML = `
       <span class="node-label__num">宇宙 ${node.data.numeral}</span>
       <span class="node-label__title">${node.data.title}</span>
       <span class="node-label__en">${node.data.en}</span>
-      <span class="node-label__arrow" aria-hidden="true">↗</span>
     `;
     label.addEventListener('pointerenter', () => setHoverNode(node, true));
     label.addEventListener('pointerleave', () => { if (state.activeNode === node) setHoverNode(null); });
@@ -1273,22 +1273,7 @@ function setHoverNode(node, fromLabel = false) {
 }
 
 function updateReadout(node) {
-  const data = node ? node.data : CORE_INFO;
-  dom.readoutNumeral.textContent = data.numeral;
-  dom.readoutEn.textContent = data.en;
-  dom.readoutTitle.textContent = data.title;
-  dom.readoutDesc.textContent = data.desc;
-  if (node) {
-    dom.readout.style.setProperty('--readout-accent', node.data.accent);
-    dom.readout.style.borderLeftColor = node.data.accent;
-    dom.enterUniverse.href = node.data.href;
-    dom.enterUniverse.classList.remove('is-hidden');
-    dom.enterUniverse.querySelector('span').textContent = 'ENTER UNIVERSE';
-  } else {
-    dom.readout.style.borderLeftColor = 'rgba(231, 237, 238, 0.16)';
-    dom.enterUniverse.href = 'classic.html';
-    dom.enterUniverse.classList.add('is-hidden');
-  }
+  dom.readoutDesc.textContent = node ? node.data.desc : CORE_INFO.desc;
 }
 
 /* ------------------------------------------------------------
@@ -1299,16 +1284,21 @@ const raycaster = new THREE.Raycaster();
 const pointerNdc = new THREE.Vector2();
 
 function layoutNodesForViewport(width) {
+  // Reserve the score once per resize and shift the actual projection. Ray
+  // picking, node captions and the warp all use the same camera.
+  const reserve=document.getElementById('instrument').offsetHeight;
+  fieldHeight=innerHeight-reserve;
+  camera.setViewOffset(width,innerHeight,0,reserve/2,width,innerHeight);
   const portrait = width / innerHeight < .96;
-  const span = (IS_MOBILE ? 14.2 : 11.4)*Math.tan(camera.fov*Math.PI/360)*2;
+  const span = fieldHeight/innerHeight*(IS_MOBILE ? 14.2 : 11.4)*Math.tan(camera.fov*Math.PI/360)*2;
   const ratio = span / 7.85;
-  const edge = span * width / innerHeight;
+  const edge = span * width / fieldHeight;
   const margin = portrait ? .25 : .294;
   for (const node of nodes) {
     const pos = node.data.id === 'media' ? [0, -.278, .16] :
-      [node.data.id === 'art' ? -margin : margin, portrait ? .194 : .048, 0];
+      [node.data.id === 'art' ? -margin : margin, portrait ? .177 : .048, 0];
     const arr=[edge*pos[0], span*pos[1], pos[2]];
-    node.group.userData.factor=ratio*(portrait ? .64 : Math.min(1,width/innerHeight*.82));
+    node.group.userData.factor=ratio*(portrait ? .6 : Math.min(1,width/innerHeight*.82));
     if(node.data.id==='media')node.group.userData.factor=ratio*(portrait ? .60 : .73);
     if (!node.group.userData.basePosition) node.group.userData.basePosition = new THREE.Vector3();
     node.group.userData.basePosition.set(arr[0], arr[1], arr[2]);
@@ -1394,34 +1384,22 @@ function onPointerMove(event) {
     }
     state.lastInteraction = state.elapsed;
   } else if (state.entered) {
-    updateHoverFromRay();
+    const overCanvas=event.target===dom.canvas;
+    dom.cursor.classList.toggle('is-idle',!overCanvas);
+    if(overCanvas)updateHoverFromRay();
+    else if(!event.target.closest('.node-label')){
+      setHoverNode(null);
+      state.hoverCore=false;
+    }
   }
 
-  const magnetic = event.target.closest('[data-magnetic]');
-  if (magnetic !== state.cursor.magnet) {
-    if (state.cursor.magnet) {
-      state.cursor.magnet.style.setProperty('--mag-x', '0px');
-      state.cursor.magnet.style.setProperty('--mag-y', '0px');
-    }
-    state.cursor.magnet = magnetic;
-  }
-  if (magnetic) {
-    const rect = magnetic.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    magnetic.style.setProperty('--mag-x', `${(event.clientX - cx) * 0.16}px`);
-    magnetic.style.setProperty('--mag-y', `${(event.clientY - cy) * 0.16}px`);
-    dom.cursor.classList.add('is-hovering');
-    if (magnetic.dataset.cursorLabel) dom.cursorLabel.textContent = magnetic.dataset.cursorLabel;
-  } else if (!state.hoverCore) {
-    dom.cursor.classList.remove('is-hovering');
-    dom.cursorLabel.textContent = '';
-  }
+
 }
 
 function onPointerDown(event) {
   if (!state.entered || state.warping) return;
   if (event.button !== undefined && event.button !== 0) return;
+  if (event.target !== dom.canvas) return;
   activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
   if (event.pointerType === 'touch' && activePointers.size >= 2) {
     const points = [...activePointers.values()];
@@ -1430,7 +1408,6 @@ function onPointerDown(event) {
     state.dragging = false;
     return;
   }
-  if (event.target !== dom.canvas) return;
   applyPointer(event);
   state.prevPointer.x = event.clientX;
   state.prevPointer.y = event.clientY;
@@ -1464,7 +1441,7 @@ function onPointerDown(event) {
 
 let coreClick;
 function onPointerUp(event) {
-  activePointers.delete(event.pointerId);
+  if(!activePointers.delete(event.pointerId))return;
   if (activePointers.size < 2) {
     state.pinching = false;
     pinchDistance = 0;
@@ -1503,7 +1480,7 @@ function onWheel(event) {
 }
 
 function onKeyDown(event) {
-  if (!state.ready) return;
+  if (!state.ready || event.isComposing || event.metaKey || event.altKey || event.ctrlKey) return;
   if (event.key === 'Escape') {
     closeGuide();
     return;
@@ -1512,7 +1489,7 @@ function onKeyDown(event) {
     toggleGuide();
     return;
   }
-  if(state.warping)return;
+  if(!state.entered || state.warping || event.repeat&&!event.key.startsWith('Arrow'))return;
   if (event.key === '4') { travelToStudio(); return; }
   if (event.key === '1' || event.key === '2' || event.key === '3') {
     const node = nodes[Number(event.key) - 1];
@@ -1606,6 +1583,7 @@ function travelToStudio(){
   document.body.classList.add('is-warping');
   closeGuide();
   announce('飛往創聲星');
+  muteKeys();
   if(audioEngine?.on)audioEngine.fadeOut(1.1);
   const origin=camera.position.clone();
   const focus=coreGroup.getWorldPosition(new THREE.Vector3());
@@ -1632,6 +1610,8 @@ window.addEventListener('pageshow',event=>{
   if(!event.persisted||!state.warping)return;
   portal?.cancel();
   state.warping=false;
+  dom.soundBtn.setAttribute('aria-pressed',String(!!audioEngine?.on));
+  setHoverNode(null);
   document.body.classList.remove('is-warping');
   finalUniforms.uWarp.value=0;
   camera.fov=innerWidth<=760?46:38;
@@ -1647,6 +1627,7 @@ function warpToNode(node) {
   document.body.classList.add('is-warping');
   clearTimeout(coreClick);
   announce(`正在前往宇宙 ${node.data.numeral}，${node.data.title}`);
+  muteKeys();
   if (audioEngine && audioEngine.on) audioEngine.fadeOut(0.9);
 
   if (sparks) {
@@ -1692,13 +1673,7 @@ function updateCursor(dt) {
   const cursor = state.cursor;
   let tx = cursor.tx;
   let ty = cursor.ty;
-  if (cursor.magnet) {
-    const r = cursor.magnet.getBoundingClientRect();
-    const cx = r.left + r.width / 2;
-    const cy = r.top + r.height / 2;
-    tx += (cx - tx) * 0.18;
-    ty += (cy - ty) * 0.18;
-  }
+  if(dom.cursor.classList.contains('is-idle'))return;
   cursor.x = damp(cursor.x, tx, 24, dt);
   cursor.y = damp(cursor.y, ty, 24, dt);
   dom.cursor.style.transform = `translate3d(${cursor.x}px, ${cursor.y}px, 0)`;
@@ -1733,14 +1708,7 @@ function setupCursor() {
    Readout buttons
    ---------------------------------------------------------- */
 
-dom.enterUniverse.addEventListener('click', (event) => {
-  event.preventDefault();
-  if (state.activeNode) warpToNode(state.activeNode);
-  else window.location.href = dom.enterUniverse.href;
-});
-
 dom.enterBtn.addEventListener('click', enterNexus);
-dom.skipBtn.addEventListener('click', enterNexus);
 
 function enterNexus() {
   if (!state.ready || state.entered) return;
@@ -1749,6 +1717,7 @@ function enterNexus() {
   document.body.classList.add('is-entered');
   dom.intro.classList.add('is-leaving');
   dom.intro.setAttribute('aria-hidden', 'true');
+  dom.intro.inert=true;
   window.setTimeout(() => { dom.intro.style.display = 'none'; }, 1200);
   state.targetDistance = IS_MOBILE ? 14.2 : 11.4;
   state.targetPitch = 0.12;
@@ -1757,7 +1726,7 @@ function enterNexus() {
   dom.cursor.classList.remove('is-hovering');
   dom.cursorLabel.textContent = '';
   if (audioEngine) audioEngine.pulse(0.25);
-  announce('已進入 Spatial Nexus。使用拖曳環繞，點擊宇宙節點前往。');
+  announce('已進入星圖。數字鍵 1 到 3 選宇宙，4 進入創聲星。');
 
 }
 
@@ -1780,11 +1749,11 @@ function closeGuide() {
 dom.guideBtn.addEventListener('click', () => toggleGuide());
 
 function toggleSound() {
-  if (!AudioContextSupported()) return;
+  if (!getAudioContext())return announce('此瀏覽器無法播放環境音');
   if (!audioEngine) audioEngine = new AmbientAudio();
   audioEngine.toggle().then((on) => {
     dom.soundBtn.setAttribute('aria-pressed', String(on));
-    dom.soundBtn.querySelector('span:last-child').textContent = on ? 'SOUND ON' : 'SOUND OFF';
+    announce(on?'環境音已開啟':'環境音已關閉');
   });
 }
 
@@ -1807,8 +1776,7 @@ class AmbientAudio {
 
   async init() {
     if (this.ctx) return;
-    const AC = window.AudioContext || window.webkitAudioContext;
-    this.ctx = new AC();
+    this.ctx = getAudioContext();
     this.master = this.ctx.createGain();
     this.master.gain.value = 0.0001;
     this.master.connect(this.ctx.destination);
@@ -1824,7 +1792,7 @@ class AmbientAudio {
     this.data = new Uint8Array(this.analyser.frequencyBinCount);
     this.master.connect(this.analyser);
 
-    const frequencies = [55, 82.5, 110, 164.8];
+    const frequencies = [65.406, 97.999, 130.813, 195.998]; // C2 G2 C3 G3
     frequencies.forEach((frequency, index) => {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -1949,12 +1917,6 @@ function onResize() {
   camera.aspect = w / h;
   camera.fov = w <= 760 ? 46 : 38;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(quality.dpr * state.renderScale);
-  renderer.setSize(w, h, false);
-  if (composer) {
-    composer.setPixelRatio(quality.dpr * state.renderScale);
-    composer.setSize(w, h);
-  }
   if (finalPass) finalPass.uniforms.uResolution.value.set(w, h);
   applyRenderScale();
   layoutNodesForViewport(w);
@@ -1987,7 +1949,10 @@ function stepQuality(direction) {
     }
   } else if (state.qualityTier < 3) {
     state.qualityTier += 1;
-    if (state.qualityTier >= 1 && renderer && quality.shadowsAvailable) renderer.shadowMap.enabled = true;
+    if (quality.shadowsAvailable) {
+      renderer.shadowMap.enabled = true;
+      quality.shadows = true;
+    }
     if (state.qualityTier >= 2 && bloomPass) {
       bloomPass.enabled = true;
       bloomPass.strength = quality.bloomStrength;
@@ -1997,11 +1962,6 @@ function stepQuality(direction) {
   }
   state.lastScaleChange = performance.now();
   applyRenderScale();
-  if (dom.renderInfo) {
-    dom.renderInfo.textContent = state.renderScale < 0.995
-      ? `WEBGL 2 · ${Math.round(state.renderScale * 100)}%`
-      : 'WEBGL 2';
-  }
 }
 
 function updateAdaptiveQuality(now) {
@@ -2240,10 +2200,11 @@ function updateNodes(dt) {
         const x = (_projected.x * 0.5 + 0.5) * window.innerWidth;
         const y = (-_projected.y * 0.5 + 0.5) * window.innerHeight;
         const portrait = innerWidth / innerHeight < .96;
-        const offset = innerHeight * (node.data.id === 'media' ? (portrait ? .111 : .134) :
-          portrait ? -.105 : .172);
-        label.style.left = `${x.toFixed(1)}px`;
-        label.style.top = `${(y + offset).toFixed(1)}px`;
+        const offset = fieldHeight * (node.data.id === 'media' ? (portrait ? .113 : .13) :
+          portrait ? -.092 : .172);
+        const u=clamp(x,Math.min(innerWidth*.23,fieldHeight*.14),innerWidth-Math.min(innerWidth*.23,fieldHeight*.14));
+        const v=clamp(y+offset,portrait?Math.max(74,fieldHeight*.232):Math.min(85,fieldHeight*.16),fieldHeight-Math.max(26,fieldHeight*.052));
+        label.style.translate=`${u.toFixed(1)}px ${v.toFixed(1)}px`;
         label.classList.add('is-visible');
       }
     }
@@ -2273,7 +2234,6 @@ function updateUI(dt) {
   state.frameCount += 1;
   if (now - state.fpsTime > 500) {
     state.fps = Math.round((state.frameCount * 1000) / (now - state.fpsTime));
-    if (dom.fps) dom.fps.textContent = String(state.fps);
     state.frameCount = 0;
     state.fpsTime = now;
   }
@@ -2322,10 +2282,9 @@ function animate() {
   updateAdaptiveQuality(now);
 
   composer.render();
-  // Snapshot the frame cost before the counters are recycled; this is what
-  // the HUD and ?debug=1 report, and what a profile should be judged by.
-  const info = renderer.info.render;
-  state.stats = { calls: info.calls, triangles: info.triangles };
+  // Keep the debug counters without allocating a new object every frame.
+  state.stats.calls = renderer.info.render.calls;
+  state.stats.triangles = renderer.info.render.triangles;
   renderer.info.reset();
 }
 
@@ -2334,7 +2293,16 @@ function animate() {
    ---------------------------------------------------------- */
 
 async function boot() {
-  setLoad(4, 'CALIBRATING SPATIAL FIELD');
+  // The stave can play as soon as the DOM exists, even without WebGL.
+  document.body.classList.add('has-staff');
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){
+      muteKeys();
+      if(audioContext?.state==='running')audioContext.suspend().catch(()=>{});
+    }else if(audioEngine?.on)audioContext.resume().catch(()=>{});
+  });
+  const cadence=detectRefreshRate();
+  setLoad(4, '準備星圖');
   await frame();
   try {
     createRenderer();
@@ -2364,11 +2332,11 @@ async function boot() {
     }
   } catch (error) { /* noop */ }
 
-  setLoad(14, 'CONSTRUCTING BACKGROUND GEOMETRY');
+  setLoad(14, '繪製星空');
   await frame();
   createBackground();
 
-  setLoad(22, 'BAKING NEBULA FIELD');
+  setLoad(22, '繪製星雲');
   await frame();
   bakeNebula();
 
@@ -2381,19 +2349,19 @@ async function boot() {
   sparks = new SparkSystem({ max: 520, dpr: quality.dpr * state.renderScale });
   scene.add(sparks.points);
 
-  setLoad(34, 'MAPPING SIGNAL LATTICE');
+  setLoad(34, '建立創聲星');
   await frame();
   createCore();
   createNodes();
   createConnections();
 
-  setLoad(62, 'ALIGNING THREE UNIVERSES');
+  setLoad(62, '排列三座宇宙');
   await frame();
   buildNodeLabels();
   updateReadout(null);
   createPost();
 
-  setLoad(84, 'TUNING OPTICAL PIPELINE');
+  setLoad(84, '調整光影');
   await frame();
   layoutNodesForViewport(window.innerWidth);
   camera.position.set(0, 4.2, 18.5);
@@ -2402,17 +2370,15 @@ async function boot() {
   window.addEventListener('keydown', onKeyDown);
   setupInput();
   setupCursor();
-  dom.renderInfo.textContent = renderer.capabilities.isWebGL2 ? 'WEBGL 2' : 'WEBGL 1';
 
-  // Match the render cadence to the panel instead of the raw rAF rate.
-  state.refreshRate = clamp(await detectRefreshRate(), 30, 240);
-  const divisor = state.refreshRate >= 200
-    ? Math.max(1, Math.round(state.refreshRate / 60))
-    : state.refreshRate >= 100 ? 2 : 1;
-  state.interval = 1000 / (state.refreshRate / divisor);
-  if (state.softwareRenderer) state.interval = 1000 / 30;
-
-  setLoad(100, 'SPATIAL FIELD STABLE');
+  // Start at 60 Hz. Calibration should never block the first visit.
+  if(state.softwareRenderer)state.interval=1000/30;
+  else cadence.then(rate=>{
+    state.refreshRate=clamp(rate,30,240);
+    const divisor=state.refreshRate>=200 ? Math.round(state.refreshRate/60)
+      : state.refreshRate>=100 ? 2 : 1;
+    state.interval=1000*divisor/state.refreshRate;
+  });
   // Compile every material and post pass before the clock starts, so the
   // adaptive quality watchdog never mistakes shader warm-up for a slow GPU.
   try {
@@ -2423,13 +2389,17 @@ async function boot() {
   }
   await frame();
 
+  setLoad(100, '星圖就緒');
   state.ready = true;
   state.startedAt = performance.now();
   state.fpsTime = performance.now();
   lastFrameTime = performance.now();
   state.lastRenderAt = performance.now();
   dom.enterBtn.disabled = false;
-  dom.enterBtn.focus({ preventScroll: true });
+  if(!qs.has('intro') && !FAST_RETURN){
+    enterNexus();
+    state.distance=state.targetDistance*(REDUCED?1:1.13);
+  } else if (!FAST_RETURN)dom.enterBtn.focus({preventScroll:true});
   animate();
 
   if (FAST_RETURN) {
@@ -2448,7 +2418,6 @@ async function boot() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       state.paused = true;
-      if (audioEngine) audioEngine.fadeOut(0.2);
     } else {
       state.paused = false;
       lastFrameTime = performance.now();
@@ -2470,7 +2439,7 @@ function showFallback(error) {
   if (dom.intro) dom.intro.style.display = 'none';
   document.body.insertAdjacentHTML(
     'beforeend',
-    '<div class="nexus-fallback"><div><p>SPATIAL FIELD OFFLINE</p><p style="margin-top:14px;font-size:12px;opacity:.7">此瀏覽器無法建立 WebGL 2 場景。<br>仍可從這裡選擇目的地。</p><p style="margin-top:18px"><a href="classic.html">藝術音樂 ↗</a>　<a href="universe-2.html">流行宇宙 ↗</a>　<a href="universe-3.html">媒介宇宙 ↗</a>　<a href="studio.html">創聲星 ↗</a></p></div></div>'
+    '<div class="nexus-fallback"><div><p>音樂星圖 ・ MUSICA UNIVERSALIS</p><p style="margin-top:14px;font-size:12px;opacity:.7">這個瀏覽器無法顯示 3D 星空。<br>可以直接進入三座宇宙，或在下方彈奏音階。</p><p style="margin-top:18px"><a href="classic.html">藝術音樂 ↗</a>　<a href="universe-2.html">流行宇宙 ↗</a>　<a href="universe-3.html">媒介宇宙 ↗</a>　<a href="studio.html">創聲星 ↗</a></p></div></div>'
   );
 }
 

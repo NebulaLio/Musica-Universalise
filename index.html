@@ -7,13 +7,12 @@
   <meta name="description" content="Musica Universalis · Spatial Nexus：在三座音樂宇宙裡漫步，從 21 個互動聽辨實驗學習節奏、和聲與音色。">
   <title>Musica Universalis · Spatial Nexus</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='32' fill='%2303050a'/%3E%3Ccircle cx='32' cy='32' r='3.2' fill='%237fe3d2'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='%23e8c79e' stroke-opacity='.55' stroke-width='1.4' stroke-dasharray='2 6'/%3E%3Cellipse cx='32' cy='32' rx='25' ry='9' transform='rotate(-30 32 32)' fill='none' stroke='%23a6c8ff' stroke-opacity='.35' stroke-width='1'/%3E%3Ccircle cx='50' cy='20' r='1.8' fill='%23ff9fd6'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="nexus.css?v=2">
-  <link rel="prefetch" href="studio.html">
-  <link rel="prefetch" href="assets/studio-tide.webp">
+  <link rel="stylesheet" href="nexus.css?v=4">
   <link rel="stylesheet" href="passage.css?v=3">
-  <script src="passage.js?v=3"></script>
+  <script src="passage.js?v=4"></script>
 </head>
 <body class="nexus-page">
+  <script>Passage.arrive('home','音樂星圖');</script>
   <div class="webgl-layer" aria-hidden="true">
     <canvas id="nexusCanvas"></canvas>
   </div>
@@ -22,7 +21,7 @@
   <div class="edge-glow" aria-hidden="true"></div>
 
   <header class="nexus-top">
-    <a class="nexus-brand" href="index.html" data-magnetic data-cursor-label="NEXUS" aria-label="Musica Universalis Spatial Nexus，首頁">
+    <a class="nexus-brand" href="index.html" aria-label="Musica Universalis Spatial Nexus，首頁">
       <span class="brand-mark" aria-hidden="true">
         <svg viewBox="0 0 56 56" fill="none">
           <circle cx="28" cy="28" r="3" fill="#7fe3d2"/>
@@ -39,14 +38,14 @@
     </a>
 
     <div class="top-actions">
-      <button class="nexus-btn" id="soundBtn" type="button" data-magnetic data-cursor-label="AUDIO" aria-pressed="false">
+      <button class="nexus-btn" id="soundBtn" title="切換環境音 (M)" type="button" aria-pressed="false">
         <span class="nexus-btn__dot" aria-hidden="true"></span>
-        <span>SOUND OFF</span>
+        <span>環境音</span>
       </button>
-      <button class="nexus-btn" id="guideBtn" type="button" data-magnetic data-cursor-label="GUIDE" aria-controls="guide" aria-expanded="false">
+      <button class="nexus-btn" id="guideBtn" type="button" aria-controls="guide" aria-expanded="false">
         <span>導覽</span>
       </button>
-      <button class="nexus-btn" id="resetBtn" type="button" data-magnetic data-cursor-label="RESET">
+      <button class="nexus-btn" id="resetBtn" type="button">
         <span>歸位</span>
       </button>
     </div>
@@ -65,43 +64,36 @@
     </div>
     <div class="intro-bottom">
       <div class="load-line">
-        <div class="load-line__head"><span id="loadStatus">INITIALIZING SPATIAL FIELD</span><span><b id="loadPercent">00</b>%</span></div>
+        <div class="load-line__head"><span id="loadStatus">準備星圖</span><span><b id="loadPercent">00</b>%</span></div>
         <div class="load-line__track" aria-hidden="true"><span id="loadBar"></span></div>
       </div>
-      <button class="enter-btn" id="enterBtn" type="button" data-magnetic data-cursor-label="ENTER" disabled>
+      <button class="enter-btn" id="enterBtn" type="button" disabled>
         <span>進入音樂宇宙</span><i aria-hidden="true">↗</i>
       </button>
-      <button class="intro-skip" id="skipBtn" type="button">略過序章</button>
     </div>
   </section>
 
   <div class="destinations">
-    <p><span>01 — 03</span>　MUSICAL UNIVERSES</p>
+    <p>THE MUSICAL ATLAS</p>
     <h2>選擇你的音樂宇宙</h2>
   </div>
-  <a class="create-link" href="studio.html" data-cursor-label="MIX">
-    <span>創聲星</span><i></i>編織你的配樂　↗
+  <a class="create-link" href="studio.html">
+    <span>創聲星</span><i></i>編織配樂　↗
   </a>
   <div class="node-labels" id="nodeLabels" aria-label="宇宙入口"></div>
 
-  <aside class="nexus-readout" id="readout" aria-live="polite">
-    <p class="readout-eyebrow"><span>FIELD / <b id="readoutNumeral">00</b></span><span id="readoutEn">CORE</span></p>
-    <h2 class="readout-title" id="readoutTitle">創聲星</h2>
-    <p class="readout-desc" id="readoutDesc">在創聲星上，把五個聲部編成自己的《潮汐之間》。</p>
-    <a class="readout-enter" id="enterUniverse" href="classic.html" data-magnetic data-cursor-label="ENTER">
-      <span>ENTER UNIVERSE</span><i aria-hidden="true">↗</i>
-    </a>
-  </aside>
+  <p class="nexus-readout" id="readoutDesc" aria-live="polite"></p>
 
   <div class="control-guide" id="guide" aria-hidden="true">
     <nav class="guide-trails" aria-label="聽辨入門">
       <p>想先練什麼？</p>
-      <a href="universe-2.html?planet=rock" data-cursor-label="BEAT">節奏<span>搖滾</span></a>
-      <a href="classic.html?planet=medieval" data-cursor-label="VOICE">旋律<span>中世紀</span></a>
-      <a href="universe-2.html?planet=blues" data-cursor-label="TONE">音色<span>藍調</span></a>
+      <a href="universe-2.html?planet=rock">節奏<span>搖滾</span></a>
+      <a href="classic.html?planet=medieval">旋律<span>中世紀</span></a>
+      <a href="universe-2.html?planet=blues">音色<span>藍調</span></a>
     </nav>
     <p class="guide-title">星圖操作</p>
     <dl class="guide-touch">
+      <div><dt>劃過五線譜</dt><dd>從低到高彈八個音</dd></div>
       <div><dt>單指拖曳</dt><dd>環繞星圖</dd></div>
       <div><dt>雙指開合</dt><dd>放大或縮小</dd></div>
       <div><dt>點宇宙名稱</dt><dd>選擇行星與地點</dd></div>
@@ -109,6 +101,7 @@
       <div><dt>再點「導覽」</dt><dd>收起面板</dd></div>
     </dl>
     <dl class="guide-keys">
+      <div><dt>A S D F G H J K</dt><dd>從低到高彈八個音</dd></div>
       <div><dt>DRAG</dt><dd>環繞星圖 / 旋轉核心</dd></div>
       <div><dt>SHIFT + DRAG</dt><dd>拉伸核心</dd></div>
       <div><dt>WHEEL</dt><dd>推進 / 拉遠景深</dd></div>
@@ -116,16 +109,24 @@
       <div><dt>DOUBLE CLICK</dt><dd>拆解核心</dd></div>
       <div><dt>1 / 2 / 3</dt><dd>前往三座宇宙</dd></div>
       <div><dt>R / E</dt><dd>重置視角 / 引爆核心</dd></div>
+      <div><dt>L / T</dt><dd>星圖試聽 / 聽辨室打拍</dd></div>
+      <div><dt>V</dt><dd>在城市中切換配樂版本</dd></div>
       <div><dt>ESC</dt><dd>收起面板</dd></div>
     </dl>
-    <p class="guide-note">選擇行星後按「試玩」，聽兩個版本，再動手調整。每條入門路線串起七顆星球。</p>
+    <p class="guide-note">在星圖下方彈一遍音階，再換成小調。哪三個音變低了？選一條入門路線，繼續用耳朵探索。</p>
   </div>
 
-  <div class="nexus-bottom">
-    <p class="bottom-hint"><span class="hint-dot" aria-hidden="true"></span>拖曳環繞<span class="hint-sep">/</span>滾輪縮放</p>
-    <p class="bottom-telemetry"><span id="fps">60</span> FPS<span class="hint-sep">/</span><span id="renderInfo">WEBGL 2</span></p>
-    <p class="bottom-coordinates">21 行星　/　126 地點</p>
-  </div>
+  <section class="nexus-instrument" aria-label="試彈音階" id="instrument">
+    <div class="scale-mode" role="group" aria-label="切換音階並試聽">
+      <button type="button" data-mode="major" aria-pressed="true">C 大調</button>
+      <button type="button" data-mode="minor" aria-pressed="false" aria-label="C 自然小調">C 小調</button>
+    </div>
+    <div class="staff" role="group" aria-label="按住滑奏，或按 A S D F G H J K"></div>
+    <div class="scale-info">
+      <span>按住滑奏</span>
+      <output>試試從 Do 滑到高音 Do</output>
+    </div>
+  </section>
 
   <div class="custom-cursor" id="cursor" aria-hidden="true">
     <span class="cursor-trail cursor-trail--one"></span>
@@ -136,13 +137,12 @@
     <span class="cursor-label" id="cursorLabel"></span>
   </div>
 
-  <div class="warp-flash" id="warpFlash" aria-hidden="true"></div>
   <div class="status-announcer" id="statusAnnouncer" role="status" aria-live="polite"></div>
 
   <noscript>
     <div class="nexus-fallback">這個三維體驗需要 JavaScript 與 WebGL 2。請開啟後重新載入。</div>
   </noscript>
 
-  <script src="nexus.bundle.js?v=3" defer></script>
+  <script src="nexus.bundle.js?v=4" defer></script>
 </body>
 </html>

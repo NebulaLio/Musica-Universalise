@@ -1,3 +1,7 @@
+import {Transport,volume} from './3d-build/src/lib/transport.js';
+import {ScoreOrbit} from './3d-build/src/lib/score-orbit.js';
+import {BeatPractice} from './3d-build/src/lib/beat-practice.js';
+
 // A listening desk shared by the planet atlas and the walkable street.
 // One clock, one audible source (apart from a short equal-position crossfade).
 (() => {
@@ -52,115 +56,6 @@
     setTimeout(()=>URL.revokeObjectURL(url),30000);
   }
 
-  let volume=.66;
-  class Transport{
-    constructor(lesson,client){
-      this.lesson=lesson;this.client=client;
-      this.cache=new Map();
-      this.offset=0;this.intent=0;
-      this.wanted=true;
-      this.connect();
-    }
-    connect(){
-      const Audio=window.AudioContext||window.webkitAudioContext;
-      if(!Audio)return;
-      try{
-        this.ctx=new Audio();
-        this.master=this.ctx.createGain();
-        this.master.gain.value=volume;
-        this.master.connect(this.ctx.destination);
-        this.resume();
-      }catch{this.ctx=null}
-    }
-    resume(){
-      if(!this.ctx)return;
-      this.ctx.resume().catch(()=>{if(!this.disposed)this.client.error()});
-    }
-    sound(level){
-      volume=level;
-      if(this.ctx)this.master.gain.setTargetAtTime(level,this.ctx.currentTime,.014);
-    }
-    get position(){
-      if(!this.current)return this.offset;
-      return (this.offset+Math.max(0,this.ctx.currentTime-this.at))%this.lesson.duration;
-    }
-    get beat(){return this.position*this.lesson.bpm/60}
-    get playing(){return !!this.current&&this.ctx.state==='running'}
-    stop(){
-      if(!this.current)return;
-      this.offset=this.position;
-      const {source,amp}=this.current,when=this.ctx.currentTime;
-      amp.gain.cancelScheduledValues(when);
-      amp.gain.setValueAtTime(amp.gain.value,when);
-      amp.gain.linearRampToValueAtTime(0,when+.024);
-      source.stop(when+.027);
-      this.current=null;
-    }
-    start(offset){
-      this.stop();
-      if(offset!==undefined)this.offset=offset%this.lesson.duration;
-      if(!this.take||!this.wanted||this.disposed||document.hidden)return;
-      const ctx=this.ctx,source=ctx.createBufferSource(),amp=ctx.createGain();
-      source.buffer=this.take.buffer;
-      source.loop=true;source.connect(amp).connect(this.master);
-      source.onended=()=>{source.disconnect();amp.disconnect()};
-      this.at=ctx.currentTime;
-      amp.gain.setValueAtTime(0,this.at);
-      amp.gain.linearRampToValueAtTime(1,this.at+.023);
-      source.start(this.at,this.offset);
-      this.current={source,amp};
-    }
-    pause(){this.wanted=false;this.stop();this.client.sync();this.client.draw()}
-    play(start){
-      this.wanted=true;
-      if(!this.ctx)this.connect();
-      this.resume();
-      if(!this.take)this.select(this.value,start);
-      else this.start(start);
-      this.client.sync();this.client.draw();
-    }
-    load(value){
-      const {a,b}=this.lesson.control;
-      if(value!==a&&value!==b)return this.lesson.render(value);
-      if(!this.cache.has(value))this.cache.set(value,this.lesson.render(value));
-      return this.cache.get(value);
-    }
-    async select(value,start){
-      const token=++this.intent;
-      this.value=value;
-      const {a,b}=this.lesson.control;
-      clearTimeout(this.timer);
-      this.client.busy(true);
-      try{
-        if(!this.ctx)throw Error('Audio unavailable');
-        const take=await this.load(value);
-        if(token!==this.intent||this.disposed)return;
-        this.take=take;
-        this.start(start);
-        this.client.ready(take);
-        if(value===a&&!this.cache.has(b)){
-          // Prefetch only the other named take, never 21 planets at page load.
-          this.load(b).catch(()=>this.cache.delete(b));
-        }
-      }catch{
-        if(token===this.intent&&!this.disposed){
-          this.cache.delete(value);this.stop();this.client.error();
-        }
-      }
-    }
-    adjust(value){
-      this.intent++;clearTimeout(this.timer);
-      this.client.busy(true);
-      this.timer=setTimeout(()=>this.select(value),80);
-    }
-    dispose(){
-      this.disposed=true;this.intent++;
-      clearTimeout(this.timer);
-      this.stop();this.cache.clear();this.take=null;
-      this.ctx?.close().catch(()=>{});
-    }
-  }
-
   const body=`
     <div class="ear-top">
       <div class="ear-locator">${wave}<span></span></div>
@@ -184,6 +79,15 @@
           <button class="ear-again" title="從頭播放" aria-label="從頭播放">${again}</button>
           <span class="ear-time"></span>
           <label class="ear-level">${speaker}<input type="range" min="0" max="100" aria-label="練習音量"></label>
+        </div>
+        <div class="ear-practice">
+          <button class="ear-repeat" aria-pressed="false" title="重複目前的四拍，拖動進度條可換段落">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 11V9q0-4 4-4H20l-3-3m3 3-3 3m4.2 5v2q0 4-4 4H4l3 3m-3-3 3-3"/></svg>
+            循環四拍
+          </button>
+          <button class="ear-tap" aria-keyshortcuts="T" title="跟著每一拍按一下，也可以按 T。裝置延遲會影響提示。"><kbd>T</kbd>
+            <span class="ear-timing" role="status">跟著拍子點</span>
+          </button>
         </div>
       </section>
       <div class="ear-error" role="status" hidden>聲音還沒就緒。請按播放再試一次，或先閱讀下面的練習提示。</div>
@@ -228,6 +132,161 @@
   // several bars into the score. The transport itself always loops the whole étude.
   const pickup={renaissance:3,classical:4,contemporary:8,electronic:9,tv:3,internet:1};
 
+  // A small, opt-in listening desk on each seven-planet chart. One transport
+  // per visitor, handed to the full exercise when they follow the same song.
+  class OrbitPlayer {
+    constructor(atlas){
+      this.atlas=atlas;
+      this.el=document.querySelector('.orbit-player');
+      this.el.innerHTML=`
+        <p class="orbit-question"></p>
+        <div class="orbit-heading">
+          <button class="orbit-play" aria-label="試聽">${play}</button>
+          <button class="orbit-go" aria-haspopup="dialog">
+            <span class="orbit-title"></span>
+            <small class="orbit-status" role="status"></small>
+          </button>
+          <button class="orbit-prev" aria-label="上一首試聽">‹</button>
+          <button class="orbit-next" aria-label="下一首試聽">›</button>
+        </div>
+        <div class="orbit-ab">
+          <button><b>A</b><span></span></button>
+          <button><b>B</b><span></span></button>
+        </div>`;
+      const find=this.find=part=>this.el.querySelector('.orbit-'+part);
+      this.versions=[...find('ab').children];
+      this.pulse=document.createElement('span');
+      this.pulse.className='orbit-ripple';
+      this.pulse.setAttribute('aria-hidden','true');
+      this.versions.forEach((button,index)=>{
+        button.setAttribute('aria-keyshortcuts',index?'B':'A');
+        button.onclick=()=>this.listen(index);
+      });
+      find('play').setAttribute('aria-keyshortcuts','L');
+      find('play').title='試聽或暫停（L）';
+      find('go').onclick=()=>atlas.open(this.index);
+      find('play').onclick=()=>{
+        const t=this.transport;
+        if(t?.wanted)this.pause(this.index);
+        else this.listen(this.version);
+      };
+      find('prev').onclick=()=>this.step(-1);
+      find('next').onclick=()=>this.step(1);
+      this.show({art:0,pop:1,media:4}[atlas.kind]);
+      atlas.buttons.forEach((button,i)=>{
+        // Looking around should never switch a piece that's being heard.
+        const follow=()=>{if(!this.transport&&!atlas.el.open)this.show(i);};
+        button.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')follow();});
+        button.addEventListener('focus',follow);
+        button.setAttribute('aria-keyshortcuts','L A B');
+      });
+      document.addEventListener('keydown',e=>{
+        if(!['KeyA','KeyB','KeyL'].includes(e.code)||e.defaultPrevented||e.repeat||e.isComposing||e.altKey||e.ctrlKey||e.metaKey)return;
+        if(atlas.el.open||this.el.closest('[aria-hidden=true],[inert]')||document.querySelector('dialog[open],.passage'))return;
+        if(!document.body.matches('.is-ready:not(.is-world,.is-pop-world,.is-media-world,.is-detail)'))return;
+        if(e.target.closest?.('input,textarea,[contenteditable]'))return;
+        e.preventDefault();
+        const index=atlas.buttons.indexOf(e.target.closest?.('.planet'));
+        if(index>=0)this.show(index);
+        if(e.code==='KeyL')find('play').click();
+        else this.listen(e.code==='KeyA'?0:1);
+      });
+      const pauseChart=()=>this.pause(this.index);
+      document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseChart();});
+      document.querySelector('[data-replay]')?.addEventListener('click',pauseChart);
+      window.addEventListener('pagehide',()=>this.release());
+    }
+    show(i,continuePlaying=false){
+      if(i===this.index)return;
+      if(continuePlaying)clearTimeout(this.pending);
+      else this.release();
+      this.index=i;this.version=0;
+      const w=this.atlas.worlds[i];
+      const lesson=this.lesson=MusicEtudes[w.id];
+      if(continuePlaying){
+        this.transport.retune(lesson);
+        this.waiting=true;
+      }
+      this.el.style.setProperty('--ink',w.accent);
+      this.find('question').textContent=lesson.question;
+      this.find('title').textContent=w.name+' · '+topics[w.id];
+      this.find('go').setAttribute('aria-label','探索'+w.name+'星球，'+topics[w.id]);
+      this.find('go').title='前往'+w.name+'星球';
+      this.versions.forEach((button,j)=>{
+        button.querySelector('span').textContent=lesson.labels[j];
+        button.title=lesson.labels[j];
+        button.setAttribute('aria-label','試聽 '+(j?'B':'A')+' · '+lesson.labels[j]);
+      });
+      this.atlas.buttons[i].append(this.pulse);
+      this.sync();
+    }
+    step(delta){
+      const playing=this.transport?.wanted;
+      this.show((this.index+delta+this.atlas.worlds.length)%this.atlas.worlds.length,playing);
+      if(playing)this.pending=setTimeout(()=>this.listen(0),105);
+    }
+    listen(index){
+      clearTimeout(this.pending);
+      const l=this.lesson;
+      this.version=index;this.failed=false;
+      const t=this.transport??=new Transport(l,this);
+      const value=index?l.control.b:l.control.a;
+      if(t.take?.value===value&&!this.waiting)t.play();
+      else {
+        t.resume();
+        t.wanted=true;
+        t.select(value,t.take?undefined:(pickup[l.id]||0)*60/l.bpm);
+      }
+      this.sync();
+    }
+    busy(on){this.waiting=on;this.sync()}
+    ready(){this.busy(false)}
+    error(){
+      this.release();
+      this.failed=true;this.sync();
+    }
+    sync(){
+      const playing=!!this.transport?.wanted;
+      const button=this.find('play'),l=this.lesson;
+      button.innerHTML=playing?pause:play;
+      button.setAttribute('aria-label',(playing?'暫停':'試聽')+' · '+l.name);
+      this.el.classList.toggle('sounding',playing);
+      this.versions.forEach((b,j)=>b.setAttribute('aria-pressed',String(!!this.transport&&this.version===j)));
+      this.find('status').textContent=this.failed?'點擊重試':!playing?'試聽  ·  '+l.bpm+' BPM':this.waiting?'準備聲音中…':l.labels[this.version];
+      this.draw();
+    }
+    draw(){
+      this.animation?.cancel();
+      const t=this.transport;
+      if(!t?.current||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+      const beat=60000/this.lesson.bpm;
+      this.animation=this.pulse.animate(
+        [{transform:'scale(1)',opacity:.95},{transform:'scale(1.46)',opacity:0}],
+        {duration:beat,delay:-(t.beat%1)*beat,iterations:Infinity,easing:'ease-out'});
+    }
+    pause(i){
+      this.show(i);
+      clearTimeout(this.pending);
+      this.transport?.pause();
+    }
+    handoff(id,desk){
+      const t=this.transport;
+      if(!t||this.lesson.id!==id)return;
+      this.transport=null;
+      this.waiting=false;
+      t.client=desk;
+      this.sync();
+      return t;
+    }
+    release(){
+      clearTimeout(this.pending);
+      this.animation?.cancel();
+      this.transport?.dispose();
+      this.transport=null;this.waiting=false;this.failed=false;
+      if(this.lesson)this.sync();
+    }
+  }
+
   class Desk{
     constructor(atlas,city){
       this.atlas=atlas;this.city=city;
@@ -262,9 +321,13 @@
       find('close').onclick=()=>this.close();
       find('link').onclick=()=>this.copyLink(site);
       find('play').onclick=()=>this.toggle();
-      find('again').onclick=()=>this.transport.play(0);
+      find('again').onclick=()=>{
+        this.beats.reset();
+        this.transport.play(this.transport.loop??0);
+      };
       find('seek').oninput=e=>{
         const v=e.target.valueAsNumber/1000;
+        this.beats.reset();
         this.transport.start(Math.min(v,.999)*lesson.duration);
         this.draw();
       };
@@ -288,6 +351,8 @@
         if(e.key==='Escape'){
           e.preventDefault();
           if(!e.repeat)this.close();
+        }else if(e.code==='KeyT'&&this.mode==='practice'){
+          e.preventDefault();if(!e.repeat)this.beats.hit(e.timeStamp);
         }else if(e.code==='KeyA'||e.code==='KeyB'){
           e.preventDefault();
           if(!e.repeat)this.choices[e.code==='KeyA'?0:1].click();
@@ -298,9 +363,20 @@
       // The dialog traps keyboard focus. Only a press and release on the
       // backdrop dismiss it, so a long slider drag cannot close the lesson.
       const outside=e=>{const b=el.getBoundingClientRect();return e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom};
-      let dismiss=false;
-      el.onpointerdown=e=>{dismiss=outside(e)};
-      el.onpointerup=e=>{if(dismiss&&outside(e))this.close();dismiss=false};
+      let backdrop;
+      el.onpointerdown=e=>{
+        if(e.button===0&&outside(e))backdrop={id:e.pointerId,beat:this.orbit?.beatAt(e)};
+      };
+      el.onpointercancel=()=>{backdrop=null};
+      el.onpointerup=e=>{
+        if(e.pointerId!==backdrop?.id)return;
+        const {beat}=backdrop;backdrop=null;
+        if(!outside(e))return;
+        if(beat==null){this.close();return;}
+        if(this.waiting||!this.transport.take)return;
+        this.beats.reset();
+        this.transport.play(beat*this.transport.span/4);
+      };
       document.addEventListener('visibilitychange',()=>{if(document.hidden)this.transport.pause()},{signal});
       window.addEventListener('pagehide',()=>this.close(false),{signal});
       document.addEventListener('visibilitychange',()=>this.draw(),{signal});
@@ -313,8 +389,11 @@
       el.showModal();
       document.body.classList.add('ear-open');
       city?.frameStudy(el);
-      this.chart=new EarChart(find('chart'),lesson,world.accent);
-      this.transport=new Transport(lesson,this);
+      this.chart=new EarChart(find('chart'),lesson);
+      if(!city)this.orbit=new ScoreOrbit(atlas);
+      this.transport=atlas.preview.handoff(id,this) || new Transport(lesson,this);
+      this.target=this.transport.value??city?.sound.ensemble?.value??atlas.studyValue??c.a;
+      this.beats=new BeatPractice(this);
       this.practice();
       this.draw();
     }
@@ -382,6 +461,8 @@
       find('mode').textContent='試奏　/　'+topics[lesson.id];
       find('next').hidden=true;
       find('studio').hidden=false;find('save').hidden=false;
+      find('practice').hidden=false;
+      this.beats.reset();
       find('response').textContent='';
       find('note').textContent=lesson.explain;
       find('return').hidden=true;
@@ -428,6 +509,7 @@
     ready(take){
       this.busy(false);
       this.find('error').hidden=true;
+      if(this.mode==='practice')this.atlas.studyValue=take.value;
       this.chart.update(take,this.mode==='quiz');
       this.sync();
       this.draw();
@@ -445,6 +527,7 @@
     }
     sync(){
       const {transport:t,find,mode}=this;
+      this.beats.sync();
       const running=t.wanted&&!document.hidden;
       const toggle=find('play');
       toggle.innerHTML=running?pause:play;
@@ -467,6 +550,8 @@
       this.el.classList.add('ear-blind');this.el.classList.remove('ear-solved');
       find('next').hidden=true;
       find('studio').hidden=true;find('save').hidden=true;find('return').hidden=false;
+      find('practice').hidden=true;
+      this.beats.sync();
       find('test').querySelector('span').textContent='請選 A 或 B';
       find('mode').textContent='聽辨挑戰　/　'+topics[lesson.id];
       find('task').textContent='正在播放哪一種？'+lesson.question;
@@ -477,7 +562,7 @@
       this.chart.update(null,true);
       this.draw();
       this.find('caption-text').textContent='隱藏版本';
-      t.resume();t.stop();t.wanted=true;
+      t.resume();t.stop();t.loop=null;t.wanted=true;
       t.select(this.guess===0?c.a:c.b,(pickup[lesson.id]||0)*60/lesson.bpm);
       find('play').focus({preventScroll:true});
     }
@@ -513,12 +598,22 @@
       cancelAnimationFrame(this.raf);
       if(!this.el.open||document.hidden)return;
       const {find,transport:t,lesson}=this;
-      const sec=t.position,beat=t.beat,percent=sec/lesson.duration;
+      const sec=t.position,beat=sec*lesson.beats/lesson.duration,percent=sec/lesson.duration;
+      const bar=t.loop===null?-1:Math.round(t.loop/t.span);
+      if(this.bar!==bar){
+        this.bar=bar;
+        const seek=find('seek');
+        seek.style.setProperty('--from',bar<0?'0%':100*bar*4/lesson.beats+'%');
+        seek.style.setProperty('--to',bar<0?'0%':100*(bar+1)*4/lesson.beats+'%');
+        find('again').setAttribute('aria-label',bar<0?'從頭播放':'從這四拍的開頭播放');
+      }
       this.chart.render(beat);
+      this.orbit?.render(this.chart,beat);
       const second=Math.floor(sec);
-      if(this.second!==second){
+      if(this.second!==second||this.shownBar!==bar){
+        this.shownBar=bar;
         this.second=second;
-        find('time').textContent='0:'+pad(second)+' / 0:'+pad(Math.round(lesson.duration));
+        find('time').textContent=bar>=0?'第 '+(bar*4+1)+'–'+(bar*4+4)+' 拍':'0:'+pad(second)+' / 0:'+pad(Math.round(lesson.duration));
         find('seek').setAttribute('aria-valuetext',second+' 秒，共 '+Math.round(lesson.duration)+' 秒');
       }
       const seek=find('seek');
@@ -536,15 +631,19 @@
       if(!this.el.open)return;
       current=null;
       cancelAnimationFrame(this.raf);
+      this.orbit?.dispose();
       this.transport.dispose();this.observer.abort();
       clearTimeout(this.copyTimer);
       this.el.close();this.el.remove();document.body.classList.remove('ear-open');
-      if(this.city)this.city.study(false,restore);
+      if(this.city){
+        if(restore&&this.atlas.studyValue!=null)this.city.sound.change(this.atlas.studyValue);
+        this.city.study(false,restore);
+      }
       else if(restore&&this.resumeChart&&this.atlas.el.open&&!document.hidden)CosmosAudio.play();
     }
   }
   window.MusicLab={
-    wave,topics,earned,
+    wave,topics,earned,OrbitPlayer,
     open(atlas,city){
       if(!current&&MusicEtudes[atlas.world.id]&&!atlas.closing)current=new Desk(atlas,city);
     },

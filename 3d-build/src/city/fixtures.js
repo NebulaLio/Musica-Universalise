@@ -260,7 +260,10 @@ export function furnish(k,c,r,effects){
     k.box(wood,0,1.877,back,3.51,2.416,.155);
     for(let j=0;j<35;j++)k.box(ribbon[Math.floor(k.random()*6)],k.random()*2.62-1.31,.94+1.97*k.random(),back+.139+j*.002,.694,.179,.027,0,0,k.random());
   }
-  if(f==='laser'||f==='wave')for(let j=-5;j<=5;j++)k.rod(j%2?t:ribbon[1],j*.61,h-.45,-d+.44,-j*.65,.236,d-.33,.016,true);
+  // Keep the crossing beams on the back wall, clear of both rows of players.
+  if(f==='laser'||f==='wave')for(let j=-5;j<=5;j++){
+    k.rod(j%2?t:ribbon[1],j*.61,h-.45,-d+.44,-j*.65,.236,-d+.82,.009,true);
+  }
   stop(0,back,w*1.8,.66);
   const lamp=new T.PointLight(med?0xffaa5c:t,0,6.5);
   const [lx,lz]=r.point(0,1.1);lamp.position.set(lx,r.y+2.64,lz);k.scene.add(lamp);

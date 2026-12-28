@@ -251,7 +251,7 @@ export function crowd(scene,c){
   const company=cast(scene,c,actors);
   let warmed=false;
   const view=new T.Frustum(),projection=new T.Matrix4(),actorBounds=new T.Sphere(new T.Vector3(),2.24);
-  function update(dt,t,weather,cue,cam,beat,camera){
+  function update(dt,t,weather,cue,cam,beat,camera,ensemble){
     if(camera)view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     if(orbit)keyboard(k,beat,c.piano);
     for(const a of actors){
@@ -296,6 +296,8 @@ export function crowd(scene,c){
           shown=view.intersectsSphere(actorBounds);
         }else shown=dx*Math.sin(cam.yaw)-dz*Math.cos(cam.yaw)>-1.5;
       }
+      if(a.band&&shown&&d<10)a.note=ensemble?.note(beat,a.site);
+      else if(a.note)a.note=null;
       if(company.update(k,a,t,beat,cue===a.i,d,shown))continue;
       if(shown||!warmed){
         if(orbit)resident(k,c,a,t,beat,cue===a.i);

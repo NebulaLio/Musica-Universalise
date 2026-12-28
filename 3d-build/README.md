@@ -1,29 +1,34 @@
-# Spatial Nexus · 光影／材質／粒子改進說明
+# 主星圖、行星和城市的建置方式
 
-這個目錄是 `index.html` 所用的 Three.js 三維入口（Spatial Nexus）的原始碼與建置設定。
-介面、導航、音訊與互動邏輯保持原樣；本輪工作集中在 **GPU 佔用** 與 **回到主宇宙的動線**。
+根目錄包含可直接發佈到靜態網站的檔案。調整原始碼時，使用同一份鎖定檔中的 Three.js 和 esbuild。
 
 ## 建置
 
 ```bash
 cd 3d-build
-pnpm install
-pnpm build      # 產出 ../nexus.bundle.js
+pnpm install --frozen-lockfile
+pnpm build
 ```
 
-`src/nexus.js` 是入口，會被 esbuild 打包成單一 IIFE bundle，`index.html` 直接載入 `nexus.bundle.js`。
+| 單獨更新 | 入口 | 根目錄產物 |
+| --- | --- | --- |
+| `pnpm run nexus` | `src/nexus.js` | `nexus.bundle.js` |
+| `pnpm run atlas` | `src/atlas.js` | `atlas.bundle.js`、`atlas.bundle.css` |
+| `pnpm run city` | `src/city/main.js` | `city.bundle.js` |
+| `pnpm run studio` | `../studio.js` | `studio.bundle.js` |
 
-> 這台機器沒有全域 npm／pnpm，且沙箱封鎖了 profile 的 pnpm store，
-> 因此 `_tools/fetch-deps.js` 會直接抓取 `three` 與 `@esbuild/win32-x64` 的
-> tarball 到 `.tools/`，再用 `.tools/esbuild.exe` 建置：
-> `node _tools/fetch-deps.js` 然後
-> `.tools\esbuild.exe src/nexus.js --bundle --minify --format=iife --target=es2020 --outfile=../nexus.bundle.js`
+`src/atlas.js` 匯入根目錄的共用 JS 與 CSS。調整 `ear-score.js`、`planet-atlas.js`、`visit.js` 或 `city.css` 等檔案後要重新建置 atlas。路網供地點預覽與實際步行共用，改動後請同時建置 atlas 和 city。`tides.js` 同時供城市手記和創聲星使用，改動後請建置 atlas 和 studio。三座宇宙的個別入口 `app.js`、`pop.js`、`media.js` 仍由 HTML 直接載入。
 
 ## 原始碼結構
 
 | 檔案 | 內容 |
 | --- | --- |
 | `src/nexus.js` | 場景、光場、節點、連線、輸入、音訊、後製、自適應品質 |
+| `src/lib/keyboard.js` | 五線譜輸入、音程和主星圖音色 |
+| `src/lib/transport.js`、`src/lib/beat-practice.js` | 星圖試聽、練習播放和拍點比對 |
+| `src/lib/score-orbit.js` | 依據同一份樂譜和播放時間繪製四拍圓環 |
+| `src/city/ensemble.js` | 將練習樂句分配到城市各處，共用音色和音符資料 |
+| `src/city/portrait.js` | 依對話框位置和樂器調整取景，保留步行位置 |
 | `src/lib/glsl.js` | 共用的 simplex noise / fBm / ridged / hash GLSL 片段 |
 | `src/lib/planet.js` | 程序化行星材質、大氣層、環系統、晶體材質 |
 | `src/lib/particles.js` | 星空、前景微塵、吸積盤塵埃、爆炸火花池 |
@@ -72,14 +77,11 @@ simplex noise；在 4K 螢幕上就是 GPU 一直貼著 100%。逐項處理如�
 * `?debug=1` 會掛上 `window.NEXUS_DEBUG`，其中 `state.stats` 是**重置前**的
   當幀 draw call／三角形數，`state.frameMsSmooth` 是平滑後幀時間，可以直接拿來驗收。
 
-## 二、回到主宇宙
+## 二、進入與返回
 
-* `?fast=1`：從宇宙頁按「返回主宇宙」時由 `universe-nav.js` 附帶，`nexus.js` 讀到就
-  跳過開場序章、直接進場（`FAST_RETURN`）。
-* 三座宇宙頁都有固定於左下角的 `返回主宇宙 / RETURN TO NEXUS`，並支援 `ESC`：
-  第一次 `ESC` 關閉星球房間，第二次 `ESC` 返回樞紐。
-* 返回時走的是與「前往宇宙」同一套轉場載入畫面（`startLoader(..., { exit: true })`），
-  只是文案換成「正在返回」。
+首頁載入時即可彈奏五線譜。三座宇宙預設在過場結束後直接顯示星圖，右上角可重播序章。`?intro=1` 保留序章入口，`?fast=1` 讓返回者直接看到歸位後的主星圖。Esc 逐層關閉視窗，在宇宙星圖再按一次可以回首頁。
+
+預覽地點與聽辨只使用輕量路網。按下「漫步城市」才會由 `visit.js` 載入城市程式，取得 WebGL 2 繪圖環境後才會請求人物模型。逾時或繪圖環境不可用時保留圖文現場和返回入口。
 
 ## 三、光源與材質（沿用）
 

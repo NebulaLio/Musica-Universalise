@@ -3,7 +3,7 @@ import {stoneFinish} from './valley.js';
 import {pulseGlass} from './joinery.js';
 import {signals} from './signals.js';
 import * as T from 'three';
-import {network,directions} from './network.js';
+import {network,directions,distances} from './network.js';
 import {plan,clamp} from './plan.js';
 import {Kit,V,lit} from './kit.js';
 import {skyline} from './streets.js';
@@ -12,6 +12,8 @@ import {atmosphere} from './weather.js';
 import {crowd} from './people.js';
 import {CitySound} from './sound.js';
 import {hud} from './hud.js';
+import {portrait} from './portrait.js';
+import {seatName} from './ensemble.js';
 
 const dialogue=[
   '聽，第一道門還跟得上我的腳步。試著往前走七道門，兩列琴音會逐漸錯開。到西邊的測量所就能校回來。',
@@ -34,6 +36,7 @@ class Street {
     const canvas=this.canvas=document.createElement('canvas');
     const context=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'});
     if(!context)throw Error('WebGL 2 unavailable');
+    preloadCast(); // Stream the cast while building the street, only if 3D is usable.
     const renderer=this.renderer=new T.WebGLRenderer({canvas,context});
     canvas.className='city-view';
     canvas.tabIndex=0;canvas.setAttribute('aria-label','步行探索，W A S D 移動，拖曳環視，E 交談，M 地圖');
@@ -54,9 +57,17 @@ class Street {
     this.signs=k.signs||[];
     this.glow=k.lights();
     this.crowd=crowd(scene,c);
+    // Late GLBs arrive with the bodies hidden until their first pose. Always
+    // draw that pose on the next frame, even on a 120/144 Hz panel.
+    this.crowd.ready.then(()=>{
+      if(this.abort.signal.aborted)return;
+      this.castArrived=true;
+      renderer.shadowMap.needsUpdate=true;
+    });
     this.hud=hud(visit,c);
-    this.sound=new CitySound(c,this.hud.find('score'));
+    this.sound=new CitySound(c,this.hud.find('score'),visit.atlas);
     this.sound.phase=0;
+    this.sound.onChange=()=>this.showPart();
     this.signals=signals(scene,c,this.sound.beat);
     this.weather=c.style==='castle'?3:['medieval','jazz','electronic','tv','game','film','internet'].includes(c.id)?1:0;
     this.time=0;this.pulse=0;this.phase=0;this.gates=new Set();
@@ -192,16 +203,48 @@ class Street {
     this.nextWeather=this.time+110;
   }
   music(on){
+    if(on){
+      try{this.sound.start(this.avatar);}
+      catch(error){
+        this.message('這個瀏覽器無法開啟聲音，仍可繼續漫步。');
+        return;
+      }
+    }else this.sound.stop();
     this.soundOn=on;
     this.muted=!on;
-    if(on)this.sound.start(this.avatar);else this.sound.stop();
+    if(!on)this.sound.solo=null;
+    this.showPart();
+    if(this.popup==='talk')this.frameStudy(null);
     this.hud.find('music').setAttribute('aria-pressed',on);
     this.hud.find('music span').textContent=on?'聲音開啟':'開啟聲音';
+  }
+  showPart(){
+    const {sound,hud,active:i}=this;
+    const button=hud.find('solo');
+    const name=seatName(this.city.id,i);
+    button.hidden=!name;
+    if(!name)return;
+    const solo=sound.solo===i;
+    const rest=sound.ensemble&&!sound.ensemble.audible(i);
+    button.textContent=solo?'回到合奏':(rest?'B 版獨聽':'只聽')+' · '+name;
+    button.title=solo?'目前獨聽'+name+'，返回合奏':button.textContent;
+    button.setAttribute('aria-pressed',solo);
+  }
+  listenPart(){
+    if(!this.soundOn)this.music(true);
+    const {active:i,sound}=this;
+    if(!sound.ensemble||!this.soundOn)return;
+    if(!sound.ensemble.audible(i))sound.change(sound.lesson.control.b);
+    sound.solo=sound.solo===i?null:i;
+    sound.spotUntil=0;
+    this.showPart();
   }
   frameStudy(panel){
     // Shift only the lens. Keep the player's position and facing direction,
     // even if the window is resized or the lesson changes to a bottom sheet.
     const camera=this.camera,w=innerWidth,h=innerHeight;
+    this.portrait=this.popup==='talk'?portrait(this):null;
+    if(this.portrait)return;
     const left=panel?.getBoundingClientRect().left||0;
     if(w>800&&left>w*.45){
       camera.zoom=1-.44*(w-left)/w;
@@ -244,7 +287,9 @@ class Street {
   panel(type){
     this.resetInput();
     this.popup=type;
-    const {find}=this.hud;
+    this.sound.solo=null;
+    const {find,ui}=this.hud;
+    ui.classList.toggle('conversing',type==='talk');
     find('sheet').hidden=false;
     find('detail').hidden=type!=='talk';
     find('map').hidden=type!=='map';
@@ -268,12 +313,18 @@ class Street {
         ][site];
         find('act').textContent=(site===1?'送出長波':'聆聽排練')+'　♪';
       }
+      this.showPart();
       find('act').focus({preventScroll:true});
     }else find('dismiss').focus({preventScroll:true});
+    find('sheet').scrollTop=0;
+    this.frameStudy(null);
   }
   hide(){
     this.popup=null;
+    this.sound.solo=null;
+    this.hud.ui.classList.remove('conversing');
     this.hud.find('sheet').hidden=true;
+    if(this.portrait)this.frameStudy(null);
     this.hud.find('nav').setAttribute('aria-expanded',false);
   }
   back(){
@@ -338,6 +389,7 @@ class Street {
     find('dismiss').onclick=()=>this.back();
     find('talk').onclick=find('tag').onclick=()=>this.panel('talk');
     find('act').onclick=()=>this.perform();
+    find('solo').onclick=()=>this.listenPart();
     find('trip').onclick=()=>this.cancelWalk();
     for(const el of ui.querySelectorAll('[data-walk]'))el.onclick=()=>{this.quick=el.dataset.walk==='jump';this.showPaths();};
     for(const button of ui.querySelectorAll('[data-to]')){
@@ -356,6 +408,7 @@ class Street {
     on(this.visit.el,'keydown',e=>{
       if(this.reading||e.altKey||e.ctrlKey||e.metaKey)return;
       if(e.code==='KeyL'&&!e.repeat)find('ear').click();
+      if(e.code==='KeyV'&&!e.repeat&&(!this.popup||this.popup==='talk')&&this.soundOn)find('score')?.click();
       if(e.code==='KeyM'&&!e.repeat)find('nav').click();
       if(e.code==='KeyE'&&!e.repeat){
         if(this.popup==='talk')this.perform();
@@ -538,9 +591,10 @@ class Street {
   frame=now=>{
     const dt=clamp((now-this.last)/1000,0,.09);
     const frameInterval=this.studying?32:15;
-    if(document.hidden||this.reading||now-this.last<frameInterval&&this.time>0){
+    if(document.hidden||this.reading||(!this.castArrived&&now-this.last<frameInterval&&this.time>0)){
       this.raf=requestAnimationFrame(this.frame);return;
     }
+    this.castArrived=false;
     this.last=now;this.time+=dt;
     const p=this.avatar,c=this.city,cam=this.camera,reduced=this.media.matches;
     this.walk(dt);
@@ -567,10 +621,11 @@ class Street {
       this.renderer.shadowMap.needsUpdate=true;
       this.nextShadow=this.time+.13;
     }
-    cam.position.set(p.x,c.height(p.x,p.z)+1.64+(reduced?0:Math.sin(this.distance*7.94)*.022),p.z);
-    cam.rotation.set(p.pitch,-p.yaw,0,'YXZ');
+    const eye=this.portrait||p;
+    cam.position.set(eye.x,eye.y??c.height(p.x,p.z)+1.64+(reduced?0:Math.sin(this.distance*7.94)*.022),eye.z);
+    cam.rotation.set(eye.pitch,-eye.yaw,0,'YXZ');
     cam.updateMatrixWorld();
-    const weather=this.sky.update(dt,t,cam,this.weather,reduced,!!room);
+    const weather=this.sky.update(dt,t,cam,this.weather,reduced,!!room||!!this.portrait&&!!c.terrain);
     this.glow.power.value=(.69+weather.night*.42+.38*this.pulse)*(c.id==='medieval'?.79:1);
     this.ground.roughness=.77-.61*weather.rain;
     this.ground.color.setScalar(1-weather.rain*.35);
@@ -580,12 +635,15 @@ class Street {
     this.sound.phase=this.phase;
     const desk=this.studying?MusicLab.active:null;
     const lesson=desk?.transport;
-    if(!this.studying)this.sound.mix(p,this.heard,weather.rain);
+    if(!this.studying)this.sound.mix(eye,this.heard,weather.rain);
     for(const [i,fn] of this.effects)fn(t,(c.style!=='orbit'?this.lastCue:this.lastCue%3)===i?this.pulse:0,this.lastCue);
     const beat=lesson?lesson.beat:(this.soundOn?this.sound.clock():t)/(2*this.sound.beat);
-    this.playLights(beat,this.active,lesson?lesson.playing:this.soundOn,reduced,desk?.chart.lighting(beat));
+    const pattern=desk ? desk.chart.lighting(beat)
+      : this.soundOn&&!reduced ? this.sound.ensemble?.lights(beat) : null;
+    this.playLights(beat,this.active,lesson?lesson.playing:this.soundOn,reduced,pattern);
     this.signals(t,beat*2*this.sound.beat,this.phase,this.pulse,this.lastCue,this.crowd.leads,reduced);
-    this.crowd.update(reduced?0:dt,t,weather,this.pulse?this.lastCue:null,p,reduced?0:beat,cam);
+    const players=this.soundOn&&!this.studying&&!reduced?this.sound.ensemble:null;
+    this.crowd.update(reduced?0:dt,t,weather,this.pulse?this.lastCue:null,eye,reduced?0:beat,cam,players);
     this.track();
     this.renderer.render(this.scene,cam);
     this.raf=requestAnimationFrame(this.frame);
@@ -613,6 +671,5 @@ class Street {
     this.canvas?.remove();
   }
 }
-Street.preload=preloadCast;
-Street.distances=id=>network(id).paths.slice(0,6).map(row=>row.slice(0,6).map(p=>Math.round(p.length)));
+Street.distances=distances;
 window.MusicaStreet=Street;

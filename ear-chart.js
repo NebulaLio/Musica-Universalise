@@ -41,11 +41,11 @@
     return [treble,bass];
   }
   class Chart {
-    constructor(canvas,lesson,color){
+    constructor(canvas,lesson){
       this.el=canvas;
       this.ctx=canvas.getContext('2d');
       this.lesson=lesson;
-      this.tones=[color,'#f4deb2'];
+      this.tones=['#9df6e8','#ffda92'];
       this.lead=['medieval','renaissance','modern','contemporary','pop','vinyl','film'].includes(lesson.id)?1:0;
       this.mq=matchMedia('(prefers-reduced-motion: reduce)');
       this.width=0;

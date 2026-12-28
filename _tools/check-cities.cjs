@@ -231,7 +231,26 @@ const base=process.argv[2]||'http://127.0.0.1:8099/';
                 if(direction==='KeyS'&&map.roomAt(p.x,p.z))throw Error('Cannot leave '+map.id+s);
               }
             }
-            street.panel('talk');street.perform();
+            const before=JSON.stringify([street.avatar,street.camera.projectionMatrix.elements]);
+            street.panel('talk');
+            if(!street.portrait)throw Error('Missing portrait '+map.id+s);
+            if(!['medieval','contemporary'].includes(map.id)){
+              street.listenPart();
+              const {ensemble,solo}=street.sound;
+              if(!ensemble?.audible(s)||solo!==s)throw Error('Silent seat '+map.id+s);
+            }
+            street.perform();
+            if(street.sound.solo!=null||street.portrait||JSON.stringify([street.avatar,street.camera.projectionMatrix.elements])!==before)
+              throw Error('Lost walking position '+map.id+s);
+          }
+          if(street.sound.ensemble){
+            const {ensemble,lesson}=street.sound;
+            for(const value of [lesson.control.a,lesson.control.b]){
+              street.sound.change(value);
+              const events=ensemble.groups.flat();
+              if(!events.length||events.length!==lesson.write(value).events.length||events.some(e=>!e.out?.length))
+                throw Error('Missing live part '+map.id+' '+value);
+            }
           }
           for(let s=0;s<6;s++)for(let offset=1;offset<6;offset++){
             const end=(s+offset)%6;

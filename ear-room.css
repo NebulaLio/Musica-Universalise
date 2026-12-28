@@ -1,19 +1,150 @@
+/* The chart is already interactive at the end of the flight. */
+body.is-ready :is(.topbar,.stage__copy,.era-route,.core,.planet__visual,.planet__meta,.universe-link,.nexus-return) {
+  transition-delay:0s;transition-duration:.42s
+}
+.stage .eyebrow {font-size:clamp(10px,.72vw,24px);letter-spacing:.17em;color:#dddae0c7}
+.stage .stage__copy {left:4.75vw;width:24vw}
+.stage .stage__title {margin-top:.28em}
+.stage .stage__stats {margin-top:1.45em;padding-top:1.05em;gap:2vw;font-size:clamp(13px,.95vw,34px)}
+.stage .stage__stats dt {font-size:1.48em}
+.stage .stage__stats dd {font-size:.9em;letter-spacing:.08em}
+.planet .planet__name {font-size:clamp(16px,1.28vw,45px)}
+.planet :is(.planet__num,.planet__years) {font-size:clamp(11px,.78vw,26px)}
+.orbit-player {
+  --glow:color-mix(in srgb,var(--ink) 63%,white);
+  position:relative;pointer-events:auto;margin-top:1.65em;
+  font:clamp(13px,1.03vw,36px)/1.4 var(--sans);text-shadow:0 1px 6px #000;
+}
+.orbit-question {margin:0 0 1.25em;font:1.06em/1.78 var(--serif);letter-spacing:.04em;text-wrap:pretty;color:#f6f3ee;min-height:3.56em}
+.orbit-heading,.orbit-ab {display:flex;align-items:center}
+.orbit-player button {display:grid;place-items:center;background:none;font:inherit;border:0;margin:0;padding:0;cursor:pointer;color:inherit;min-height:44px;touch-action:manipulation}
+.orbit-player button:focus-visible {outline:2px solid var(--glow);outline-offset:3px}
+.orbit-player .orbit-play {
+  border-radius:50%;width:max(44px,3.25em);aspect-ratio:1;flex:none;
+  color:#0d0b17;background:var(--glow);box-shadow:0 0 1.8em color-mix(in srgb,var(--glow) 21%,transparent);
+  transition:background .2s,scale .2s
+}
+.orbit-play svg {width:46%;height:auto}
+.orbit-player .orbit-play:hover {background:white;scale:1.06}
+.orbit-player .orbit-go {flex:1;justify-items:start;align-content:center;gap:.2em;min-width:0;margin-left:.95em;text-align:left;letter-spacing:.06em}
+.orbit-title,.orbit-status {display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.orbit-title {color:#fffaf1;font:1.08em/1.4 var(--serif)}
+.orbit-title::after {content:"↗";font:normal .92em var(--sans);margin-left:.4em;opacity:.75;color:var(--glow)}
+.orbit-status {color:var(--glow);font:.85em/1.5 var(--mono)}
+.orbit-player :is(.orbit-prev,.orbit-next) {font:400 2em/1 var(--serif);min-width:max(38px,1.28em);color:#fff9f0cf}
+.orbit-player :is(.orbit-go:hover .orbit-title,.orbit-prev:hover,.orbit-next:hover){color:var(--glow)}
+.orbit-ab {gap:.6em;margin-top:1.15em}
+.orbit-player .orbit-ab button {
+  display:flex;justify-content:center;gap:.62em;flex:1;border-radius:3px;white-space:nowrap;
+  border:1px solid #ffffff40;background:#0506107a;color:#f2f0e4f2;min-height:max(44px,3.2em);
+  font-size:.92em;letter-spacing:.035em;transition:background .2s
+}
+.orbit-ab b {font:500 1.08em var(--mono);color:var(--glow)}
+.orbit-ab button:is(:hover,[aria-pressed=true]) {border-color:var(--glow);background:color-mix(in srgb,var(--ink) 18%,#080819b8)}
+.orbit-ripple {position:absolute;inset:-7%;border:1px solid var(--tone);border-radius:50%;pointer-events:none;opacity:.64}
+.planet.landing .orbit-ripple,.in-orbit .orbit-ripple {visibility:hidden}
+@media (min-width:761px) and (max-width:1080px) and (min-aspect-ratio:1/1) and (min-height:546px) {
+  .stage .stage__copy {left:3vw;top:49%;width:29vw}
+  body.is-ready .stage .stage__copy {transform:translateY(-50%)}
+  .stage .stage__title {display:block;font-size:6.25vw}
+  .stage .stage__title :is(span,em) {display:block}
+  .stage .stage__title em {padding-left:1em}
+  .orbit-player .orbit-go {margin-left:.6em}
+  .orbit-player :is(.orbit-prev,.orbit-next) {min-width:32px}
+  .orbit-title {font-size:1em}
+  .orbit-title::after {display:none}
+  .orbit-ab {gap:5px}
+  .orbit-player .orbit-ab button {font-size:12px;gap:4px}
+}
+@media(min-width:761px) and (max-height:760px){
+  .stage .stage__title {font-size:min(6vw,8svh)}
+  .stage .stage__stats {margin-top:14px;padding-top:9px}
+  .orbit-player {margin-top:1em}
+  .orbit-question {margin-bottom:.75em}
+}
+@media(max-width:760px),(max-aspect-ratio:1/1),(max-height:545px) {
+  .stage .stage__copy {left:5vw;top:clamp(72px,9.8svh,130px);width:min(90vw,620px)}
+  body.is-ready .stage .stage__copy {transform:none}
+  .stage .stage__title {font-size:clamp(30px,min(10vw,5.6svh),74px);display:flex;margin-top:.25em}
+  .stage .stage__title em {padding-left:0}
+  .stage .stage__stats,.orbit-question,.orbit-ab span {display:none}
+  .stage .eyebrow {font-size:10px}
+  .orbit-player {margin-top:clamp(12px,2svh,28px);font-size:clamp(13px,2.13vw,23px);display:flex;align-items:center}
+  .orbit-heading {flex:1;min-width:0}
+  .orbit-player .orbit-status {font-size:.9em}
+  .orbit-player .orbit-play {width:max(42px,3em);min-height:0}
+  .orbit-player :is(.orbit-prev,.orbit-next) {min-width:41px;font-size:2em}
+  .orbit-ab {margin:0 0 0 6px;gap:4px;flex:none}
+  .orbit-player .orbit-ab button {width:max(41px,2.35em);min-height:max(42px,2.35em)}
+  .planet .planet__name {font-size:clamp(14px,2.1vw,28px)}
+  .planet :is(.planet__num,.planet__years) {font-size:clamp(10px,1.56vw,20px)}
+}
+@media(max-width:760px){
+  .stage .stage__copy {width:calc(100vw - 32px);left:16px}
+  .stage .eyebrow {display:none}
+  .stage .stage__title {margin-top:.18em}
+  .planet .planet__years {display:none}
+  .planet .planet__num {display:none}
+  .orbit-player .orbit-go {margin-left:10px}
+}
+@media(max-width:375px){
+  .stage .stage__copy {width:calc(100vw - 20px);left:10px}
+  .orbit-player :is(.orbit-prev,.orbit-next) {min-width:33px}
+  .orbit-player .orbit-ab button {width:36px}
+  .orbit-player .orbit-go {margin-left:8px;letter-spacing:0}
+  .orbit-title::after {display:none}
+}
+@media(max-width:760px) and (min-height:712px) {
+  .stage .stage__copy {top:clamp(66px,8.9svh,108px)}
+  .stage .stage__title {margin-top:0}
+  .orbit-player {display:block;margin-top:1.3svh;font-size:clamp(14px,2.5vw,19px)}
+  .orbit-player :is(.orbit-prev,.orbit-next) {min-width:44px}
+  .orbit-ab {margin:1svh 0 0;gap:9px}
+  .orbit-player .orbit-ab button {width:auto;min-height:44px}
+  .orbit-ab span {display:inline}
+}
+@media(max-height:700px) and (max-width:760px){
+  .stage .stage__copy {top:64px}
+  .stage .stage__title {margin-top:0;font-size:30px}
+  .orbit-player {margin-top:7px}
+}
+@media(max-height:545px) and (orientation:landscape) {
+  .stage .stage__copy {display:block;top:auto;bottom:7px;width:min(46vw,410px);left:50%;translate:-50% 0}
+  .stage .stage__title,.stage .eyebrow,.orbit-title::after,.core .core__label {display:none}
+  .orbit-player {margin:0;font-size:12px}
+  .orbit-player .orbit-play {width:36px}
+  .orbit-player .orbit-go {margin-left:6px;letter-spacing:0}
+  .orbit-player :is(.orbit-prev,.orbit-next) {min-width:30px}
+  .orbit-player .orbit-ab button {width:34px;min-height:34px}
+  .planet .planet__name {font-size:12px}
+}
+@media(max-height:545px) and (orientation:landscape) and (max-width:640px){
+  .orbit-player :is(.orbit-prev,.orbit-next){display:none}
+}
+@media(min-width:761px) and (max-aspect-ratio:1/1) and (max-height:980px){
+  .planet .planet__years {display:none}
+}
+@media(max-height:545px) and (orientation:portrait){
+  .stage .stage__title{display:none}
+}
+
 /* Music lab · shared between the three maps. Keep both city and music routes visible. */
 .planet.has-ear-star .planet__name::after {content:"✦";color:#ffda8d;position:absolute;letter-spacing:0;margin-left:.2em;font-size:.8em;text-shadow:0 0 .75em #ffe7a280}
-.atlas-actions {display:grid;grid-template-columns:.89fr 1.31fr;gap:9px;margin-top:16px}
+.atlas-actions {display:grid;grid-template-columns:1.31fr .89fr;gap:9px;margin-top:16px}
 .atlas .atlas-actions button {
   margin:0;min-width:0;gap:.4em;padding:.82em .89em;letter-spacing:.08em;
   display:flex;align-items:center;justify-content:space-between;font-family:var(--sans);
 }
 .atlas .atlas-actions .atlas-ear {
-  color:var(--light);border:1px solid color-mix(in srgb,var(--light) 50%,transparent);
-  background:color-mix(in srgb,var(--light) 9%,#0c0d1f);font-size:clamp(14px,.79vw,32px);
+  color:#0d0c1b;border:1px solid var(--light);background:var(--light);
+  font-size:clamp(15px,.92vw,35px);font-weight:500;
   justify-content:center;transition:color .2s,background .2s;
 }
 .atlas-ear svg,.ear-room svg {display:block;width:1.34em;height:1.34em;flex:none}
-.atlas-ear .stamp {color:#ffe0a1}
-.atlas .atlas-actions .atlas-ear:hover {background:#302d40;color:#fff}
-.atlas-actions .atlas-visit:hover {background:#ffeed1}
+.atlas-ear .stamp {color:#35294b}
+.atlas .atlas-actions .atlas-ear:hover {background:#fff8e5;border-color:transparent}
+.atlas .atlas-actions .atlas-visit {border:1px solid #fff6;color:#faf6ef;background:#ffffff07}
+.atlas .atlas-actions .atlas-visit:is(:hover,:focus-visible) {background:#ffffff1c;border-color:var(--light)}
 .atlas-actions :is(button,input):focus-visible {outline:2px solid var(--light);outline-offset:3px}
 .visit .city-ui .city-ear {border-color:#ffda91af;color:#ffe2a9;background:#23202dde}
 .visit .city-ui .city-lesson {width:100%;justify-content:center;margin-top:.75em;border-color:#ebcca755}
@@ -231,4 +362,54 @@
 @media(prefers-reduced-motion:no-preference){
   .ear-room[open] {animation:ear-arrival .27s ease-out both}
   @keyframes ear-arrival{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+}
+
+.ear-room .ear-seek[type=range] {
+  background:linear-gradient(90deg,transparent var(--from,0%),var(--gold) var(--from,0%) var(--to,0%),transparent var(--to,0%)) center / 100% .28em no-repeat,
+    linear-gradient(90deg,var(--ice) var(--at),#fff3 var(--at)) center / 100% .18em no-repeat
+}
+.ear-practice {display:grid;grid-template-columns:1fr 1.14fr;gap:.6em;margin-top:.64em}
+.ear-room .ear-practice button {border:1px solid var(--edge);background:#ffffff06;color:var(--ash);min-height:max(40px,2.8em);font-size:.88em}
+.ear-practice button:hover {border-color:var(--ice)}
+.ear-practice .ear-repeat[aria-pressed=true] {border-color:var(--gold);background:#ffdf9021;color:var(--gold)}
+.ear-tap kbd {color:var(--ice);font:500 .95em var(--mono);border:1px solid var(--edge);padding:.1em .33em;border-radius:.25em}
+.ear-practice .ear-tap[data-timing] {color:#ffdcab;background:#e5bba618}
+.ear-practice .ear-tap[data-timing=on] {color:#b2fce8;background:#80fed719}
+.ear-room .ear-tap:active {border-color:#fff;color:white;background:#fffa}
+@media(pointer:coarse) {
+  .ear-tap kbd {display:none}
+  .ear-practice .ear-tap::before {content:"";border:1px solid currentColor;border-radius:50%;box-shadow:0 0 0 .25em #e3f7ef1f;width:.7em;height:.7em}
+}
+@media(min-width:801px) and (min-height:790px) {
+  .ear-room {width:min(35em,48vw,78svh)}
+  .ear-content {padding-block:1.12em}
+  .ear-stage {margin-block:.74em}
+  .ear-room .ear-note {font-size:.96em;line-height:1.74}
+}
+@media(max-height:660px) {
+  .ear-practice {margin-top:.27em}
+  .ear-room .ear-practice button {min-height:34px}
+}
+
+/* The score uses the current globe. While listening we can stop its shader
+   clock and let the two voices supply the motion. */
+.score-orbit,.score-key {display:none}
+@media (min-width:901px) and (min-aspect-ratio:11/10) and (min-height:560px) {
+  .score-view .atlas {--voice0:#9df6e8;--voice1:#ffda92}
+  .score-view .atlas :is(.atlas-head,.atlas-nodes,.atlas-place,.atlas-compass) {visibility:hidden}
+  .score-view .atlas-map {position:fixed;inset:0 44% 0 0;min-height:0;padding:0}
+  .score-view .atlas-globe {width:min(45vw,70svh);transform:none}
+  .score-view .atlas-title {top:5svh}
+  .score-view .atlas-title h2 {font-size:clamp(29px,min(3.6vw,6svh),110px)}
+  .score-view .atlas-title p {display:none}
+  .score-view .ear-room::backdrop {background:linear-gradient(90deg,transparent 42%,#0607196e 64%,#080719a0)}
+  .score-orbit {display:block;position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;overflow:visible}
+  .score-orbit text {font:500 11px var(--mono);letter-spacing:.05em}
+  .score-notes,.score-hand {filter:drop-shadow(0 1px 2px #02030e)}
+  .score-key small {font-size:.89em;letter-spacing:.07em;color:#e5e0e2bf}
+  .score-view .ear-room::backdrop {cursor:crosshair}
+  .score-key {display:flex;align-items:center;gap:1.7em;position:absolute;bottom:6svh;color:#fff;font:clamp(14px,1.04vw,36px) var(--sans);letter-spacing:.13em}
+  .score-key span {display:flex;align-items:center;gap:.94em}
+  .score-key span::before {content:"";height:.7em;width:.7em;border-radius:50%;background:var(--voice0);box-shadow:0 0 1.2em var(--voice0)}
+  .score-key span+span::before {background:var(--voice1);box-shadow:0 0 1.2em var(--voice1)}
 }

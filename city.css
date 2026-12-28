@@ -66,6 +66,14 @@
 .city-detail>div {line-height:1.95;color:#f9eddf;margin-bottom:1.7em}
 .visit .city-ui .city-dismiss {position:absolute;right:.5em;top:.46em;background:none;border:0;font:1.5em var(--sans);padding:.2em .4em;min-height:1em}
 .visit .city-ui .city-act {background:#ffe4b5;color:#21192d;width:100%;text-shadow:none}
+.visit .city-ui .city-solo {
+  width:100%;justify-content:center;margin-top:.75em;
+  border-color:#9be4d457;color:#c1fff2;letter-spacing:.045em;
+}
+.visit .city-ui .city-solo[aria-pressed=true] {background:#b6f1de;color:#111722;text-shadow:none}
+.city-ui.conversing :is(.city-stick,.city-dock,.city-interact,.city-tag) {display:none}
+.city-ui.conversing .city-detail small {display:block;padding-right:2em}
+.city-ui.conversing .city-sheet {border-color:#f0dccf59;background:linear-gradient(141deg,#252132f2,#0a0c19f2)}
 .city-map svg {display:block;margin:.78em auto;width:100%;height:clamp(125px,33svh,26em)}
 .city-map g {cursor:pointer;fill:#372d48;stroke:#ffe0a6;stroke-width:.3}
 .city-map g text {font:4.6px var(--mono);text-anchor:middle;fill:#ffe0a6;stroke:none}
@@ -133,4 +141,36 @@
   .visit .city-ui .city-trip {top:22%;max-width:95vw}
 }
 
+/* Keep the speaker and instrument visible above a phone's bottom sheet. */
+@media(max-width:900px),(pointer:coarse){
+  .city-ui.conversing .city-sheet {
+    width:min(94vw,38em);max-height:47svh;top:auto;bottom:max(10px,env(safe-area-inset-bottom));
+    translate:50% 0;right:50%;padding:1.35em;
+  }
+  .conversing .city-detail strong {font-size:1.65em;margin:.35em 0}
+  .conversing .city-detail>div {margin:0 0 .85em;line-height:1.65}
+  .conversing .city-heading :is(small,div) {display:none}
+  .conversing .city-heading {position:absolute;left:0;top:100%}
+  .visit .conversing .city-detail button {min-height:44px}
+  .visit .conversing .city-detail :is(.city-solo,.city-lesson) {
+    font-size:.92em;letter-spacing:0;padding:.6em .2em;gap:.15em;
+  }
+  .visit .conversing .city-detail .city-solo:not([hidden]),
+  .visit .conversing .city-detail .city-solo:not([hidden])+.city-lesson {width:49%}
+  .visit .conversing .city-detail .city-lesson svg {display:none}
+}
+@media(max-height:560px) and (orientation:landscape), (pointer:coarse) and (min-aspect-ratio:1/1){
+  .city-ui.conversing .city-sheet {
+    top:60px;right:10px;translate:none;width:min(45vw,27em);max-height:calc(100svh - 69px);bottom:auto;
+  }
+}
+@media(max-height:650px) and (max-width:900px){
+  .city-ui.conversing .city-sheet {padding:.9em 1em;font-size:13px}
+  .conversing .city-detail strong {font-size:1.33em;margin:.25em 0}
+  .conversing .city-detail>div {line-height:1.55;margin-bottom:.58em}
+  .visit .conversing .city-detail button {padding-block:.32em}
+}
+@media(max-width:360px),(max-height:368px) and (orientation:landscape){
+  .visit .conversing .city-detail :is(.city-solo,.city-lesson) {font-size:12px;letter-spacing:0}
+}
 .atlas-node span[data-metres]::after {content:attr(data-metres);display:block;color:#d2eee8;font: .82em/1.46 var(--mono);letter-spacing:.055em;text-align:center}

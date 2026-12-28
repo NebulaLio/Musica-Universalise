@@ -55,6 +55,8 @@ export function network(id){
   cache.set(id,net);return net;
 }
 
+export const distances=id=>network(id).paths.slice(0,6).map(row=>row.slice(0,6).map(p=>Math.round(p.length)));
+
 export function projection(x,z,e){
   const t=clamp(((x-e.a[0])*e.dx+(z-e.a[1])*e.dz)/(e.len*e.len));
   const u=e.a[0]+t*e.dx,v=e.a[1]+t*e.dz;

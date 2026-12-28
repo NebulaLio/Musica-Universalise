@@ -1,3 +1,4 @@
+import './tides.js';
 (() => {
   const find=s=>document.querySelector(s);
   const all=s=>[...document.querySelectorAll(s)];
@@ -90,11 +91,13 @@
     bpm.style.setProperty('--percent',(n-56)/.6+'%');
   }
   function refreshMix(){
-    tracks.forEach(({button,s,slider,value},i)=>{
+    tracks.forEach(({button,s,listen,slider,value},i)=>{
       const on=solo<0?!muted[i]:solo===i;
       if(Tides.enabled[i]!==on)Tides.toggle(i);
       button.setAttribute('aria-pressed',on);
       s.setAttribute('aria-pressed',solo===i);
+      listen.setAttribute('aria-pressed',solo===i);
+      listen.title=solo===i?'回到合奏':'獨聽'+Tides.names[i];
       slider.value=Math.round(Tides.levels[i]*100);
       slider.style.setProperty('--percent',slider.value+'%');
       value.textContent=slider.value;
@@ -137,7 +140,12 @@
       Tides.volume(i,Number(slider.value)/100);
       changed();refreshMix();
     };
-    return {button,s,slider,value};
+    const listen=document.createElement('button');
+    listen.textContent=name;
+    listen.style.setProperty('--tint',colors[i]);
+    listen.onclick=s.onclick;
+    find('.concert-parts').append(listen);
+    return {button,s,listen,slider,value};
   });
   const bars=Array.from({length:16},(_,i)=>{
     const button=document.createElement('button');
@@ -185,6 +193,8 @@
     const bar=currentBar(),n=Math.floor(position);
     if(lastBar!==bar){
       lastBar=bar;
+      rings.setAttribute('aria-valuenow',bar+1);
+      rings.setAttribute('aria-valuetext','第 '+(bar+1)+' 小節，共 16 小節');
       bars.forEach((b,i)=>b.setAttribute('aria-current',bar===i));
       find('#position').textContent=pad(bar+1);
       if(editing)renderEditor();
@@ -194,8 +204,9 @@
       if(editing)cells.forEach(cell=>cell.classList.toggle('now',+cell.dataset.step===n%8));
     }
     const sec=Math.floor(position*30/Number(bpm.value));
-    find('#clock').textContent=pad(Math.floor(sec/60))+':'+pad(sec%60);
-    find('#head').style.left=position*100/128+'%';
+    const counter=find('#clock'),time=pad(Math.floor(sec/60))+':'+pad(sec%60);
+    if(counter.textContent!==time)counter.textContent=time;
+    if(rings.hidden)find('#head').style.left=position*100/128+'%';
   }
   function backup(){
     history.push({melody:Tides.melody,bar:currentBar()});
@@ -262,7 +273,7 @@
   find('#rewind').onclick=()=>seek(0);
   find('#loop').onclick=()=>{
     looping=!looping;seek(currentBar());updatePlayer();
-    notify(looping?'循環第 '+pad(currentBar()+1)+' 小節':'播放全部 16 小節');
+    if(rings.hidden)notify(looping?'循環第 '+pad(currentBar()+1)+' 小節':'播放全部 16 小節');
   };
   start.onclick=()=>Tides.playing?pause():play();
   all('.venues button').forEach((b,i)=>b.onclick=()=>{if(scene!==i)switchScene(i);});
@@ -346,6 +357,40 @@
     }
   };
   const rings=find('#rings'),sky=find('#sky');
+  const angle=n=>Math.PI*(n/64-.5);
+  // A melody cannot change during a performance. Trace it once when the
+  // curtain rises, then change stroke opacity and the playhead on each frame.
+  function tracePart(i){
+    const radius=340-44*i,byWidth=new Map(),guide=new Path2D();
+    guide.arc(0,0,radius,0,2*Math.PI);
+    for(let n=0;n<128;n++){
+      const pitch=Tides.noteAt(i,n);
+      if(!pitch)continue;
+      const width=4+pitch%10;
+      if(!byWidth.has(width))byWidth.set(width,new Path2D());
+      const arc=byWidth.get(width),a=angle(n);
+      arc.moveTo(radius*Math.cos(a),radius*Math.sin(a));
+      arc.arc(0,0,radius,a,angle(n+(i===2||i===3?6:.74)));
+    }
+    return {guide,byWidth};
+  }
+  let orbits;
+  rings.onclick=e=>{
+    const rect=rings.getBoundingClientRect();
+    const x=(e.clientX-rect.left)/rect.width-.5,y=(e.clientY-rect.top)/rect.height-.5;
+    if(Math.hypot(x,y)<.17)return;
+    const phase=Math.atan2(x,-y)*8/Math.PI;
+    seek(Math.floor(phase+16.025)%16,true);
+  };
+  rings.onkeydown=e=>{
+    if(e.metaKey||e.altKey||e.ctrlKey)return;
+    const bar=currentBar();
+    const next={ArrowRight:bar+1,ArrowUp:bar+1,ArrowLeft:bar-1,ArrowDown:bar-1,Home:0,End:15}[e.key];
+    if(next===undefined)return;
+    e.preventDefault();
+    seek(next);
+    if(!playing)paint(0);
+  };
   const dust=Array.from({length:136},()=>[Math.random(),Math.random(),.3+Math.random()]);
   function resize(){
     drawScore();
@@ -360,10 +405,13 @@
   function show(){
     const on=rings.hidden;
     document.body.classList.toggle('performing',on);
+    orbits=on?colors.map((_,i)=>tracePart(i)):null;
     rings.hidden=!on;
     find('#show').textContent=on?'⊟　返回編曲':'⛶　展演模式';
     find('#show').setAttribute('aria-pressed',on);
     if(on&&!Tides.playing)play();
+    if(!on)updatePosition();
+    (on?rings:find('#show')).focus({preventScroll:true});
     resize();
     window.scrollTo(0,0);
   }
@@ -405,21 +453,23 @@
     const glow=r.createRadialGradient(0,0,20,0,0,396);
     glow.addColorStop(0,'#020b19fa');glow.addColorStop(.87,'#050917a6');glow.addColorStop(1,'#07131a00');
     r.fillStyle=glow;r.fillRect(-400,-400,800,800);
-    const angle=n=>Math.PI*(n/64-.5);
-    colors.forEach((color,i)=>{
-      const radius=340-44*i;
+    orbits.forEach(({guide,byWidth},i)=>{
       r.globalAlpha=Tides.enabled[i]?Tides.levels[i]:.14;
-      r.strokeStyle=color;r.lineWidth=1;r.beginPath();r.arc(0,0,radius,0,Math.PI*2);r.stroke();
-      for(let n=0;n<128;n++){
-        const pitch=Tides.noteAt(i,n);
-        if(!pitch)continue;
-        r.beginPath();r.lineWidth=4+pitch%10;
-        r.arc(0,0,radius,angle(n),angle(n+([2,3].includes(i)?6:.74)));r.stroke();
-      }
+      r.strokeStyle=colors[i];r.lineWidth=1;r.stroke(guide);
+      for(const [width,arc] of byWidth){r.lineWidth=width;r.stroke(arc);}
     });
     r.globalAlpha=1;r.fillStyle='#fff2ce';r.textAlign='center';
-    r.font='39px PMingLiU,serif';r.fillText(pieces[scene][0],0,0);
-    r.font='22px Consolas';r.fillText(pad(currentBar()+1)+' / 16',0,49);
+    r.font='22px Consolas,monospace';
+    for(let i=0;i<16;i++){
+      const a=angle(i*8),x=Math.cos(a),y=Math.sin(a);
+      if(i%4===0)r.fillText(pad(i+1),372*x,372*y+7);
+      else r.fillRect(362*x-2,362*y-2,4,4);
+    }
+    r.font='39px PMingLiU,serif';r.fillText(pieces[scene][0],0,-31);
+    r.font='30px Consolas,monospace';r.fillText((looping?'↻ ':'')+pad(currentBar()+1)+' / 16',0,18);
+    r.fillStyle=colors[solo]||'#f4f6ec';
+    r.font='32px "Microsoft JhengHei",sans-serif';
+    r.fillText(solo<0?'點圓環換小節':'獨聽 · '+Tides.names[solo],0,68,231);
     r.rotate(angle(position));r.fillRect(152,-1,215,2);
   }
   const sin=Math.sin;

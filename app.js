@@ -539,37 +539,6 @@
       .replaceAll("'", '&#039;');
   }
 
-  function getGeometry(w = window.innerWidth, h = window.innerHeight) {
-    if (w > h && h <= 545) {
-      return { cx:w*.5, cy:h*.5, rx:w*.34, ry:h*.235 };
-    }
-    if (w <= 760) {
-      return {
-        cx: w * 0.5,
-        cy: h * 0.55,
-        rx: Math.min(w * 0.33, 220),
-        ry: Math.min(h * 0.21, 230)
-      };
-    }
-
-    if (w <= 1080 || h >= w) {
-      const portrait = h >= w;
-      return {
-        cx: portrait ? w * 0.5 : w * 0.52,
-        cy: portrait ? h * 0.56 : h * 0.53,
-        rx: portrait ? Math.min(w * 0.36, 480) : Math.min(w * 0.34, 340),
-        ry: portrait ? Math.min(h * 0.2, 280) : Math.min(h * 0.24, 210)
-      };
-    }
-
-    return {
-      cx: w * 0.64,
-      cy: h * 0.49,
-      rx: Math.min(w * 0.285, h * .57),
-      ry: Math.min(h * 0.3, w * .2)
-    };
-  }
-
   /* ----------------------------------------------------------
      03. Audio engine
      ---------------------------------------------------------- */
@@ -806,11 +775,6 @@
   const coreEl = $('#core');
   const stageEl = $('#stage');
   const topbarEl = $('#topbar');
-  const introEl = $('#intro');
-  const introBar = $('#introBar');
-  const introStatus = $('#introStatus');
-  const skipBtn = $('#skipBtn');
-  const replayBtn = $('#replayBtn');
   const brandEl = $('#brand');
 
   let planetElements = [];
@@ -893,7 +857,7 @@
   }
 
   function layoutScene() {
-    const geometry = getGeometry();
+    const geometry = scene.geo;
     const points = [];
 
     planetElements.forEach((element, index) => {
@@ -1326,137 +1290,9 @@
   nextBtn.addEventListener('click', nextEra);
   playBtn.addEventListener('click', togglePlayback);
   brandEl.addEventListener('click', (event) => {
+    if (!eraOpen) return;
     event.preventDefault();
-    if (eraOpen) closeEra();
-  });
-
-  /* ----------------------------------------------------------
-     07. Intro overture
-     ---------------------------------------------------------- */
-
-  const introTimers = [];
-  let introProgressTimer = null;
-  let introRunning = false;
-  let introStart = 0;
-
-  function clearIntroTimers() {
-    while (introTimers.length) window.clearTimeout(introTimers.pop());
-    if (introProgressTimer) {
-      window.clearInterval(introProgressTimer);
-      introProgressTimer = null;
-    }
-  }
-
-  function setIntroStatus(text) {
-    introStatus.innerHTML = `<span class="intro__pulse" aria-hidden="true"></span>${escapeHTML(text)}`;
-  }
-
-  function startIntro(options = {}) {
-    const instant = Boolean(options.instant) || REDUCED_MOTION;
-
-    clearIntroTimers();
-    introRunning = true;
-    introStart = performance.now();
-    introEl.setAttribute('aria-hidden', 'false');
-
-    document.body.classList.remove('is-ready', 'is-detail');
-    document.body.classList.add('is-intro');
-    eraOpen = false;
-
-    eraView.classList.remove('is-open');
-    eraView.setAttribute('aria-hidden', 'true');
-    eraView.setAttribute('inert', '');
-    stageEl.setAttribute('inert', '');
-    stageEl.setAttribute('aria-hidden', 'true');
-    topbarEl.setAttribute('inert', '');
-    topbarEl.setAttribute('aria-hidden', 'true');
-    scene.paused = document.hidden;
-
-    introEl.style.visibility = 'visible';
-    introEl.classList.remove('is-leaving');
-    introEl.classList.remove('is-running');
-    void introEl.offsetWidth;
-    introEl.classList.add('is-running');
-
-    introBar.style.width = '0%';
-    setIntroStatus('正在凝聚星塵');
-    skipBtn.style.visibility = 'visible';
-
-    introTimers.push(window.setTimeout(() => {
-      if (introRunning) setIntroStatus('校準引力場');
-    }, 1250));
-
-    introTimers.push(window.setTimeout(() => {
-      if (introRunning) setIntroStatus('星圖已成形');
-    }, 2850));
-
-    if (instant) {
-      scene.skipReveal();
-      introBar.style.width = '100%';
-      finishIntro({ instant: true, focusStage: false });
-      return;
-    }
-
-    introProgressTimer = window.setInterval(() => {
-      const progress = clamp((performance.now() - introStart) / 3700, 0, 1);
-      introBar.style.width = `${(1 - Math.pow(1 - progress, 3)) * 100}%`;
-      if (progress >= 1) {
-        window.clearInterval(introProgressTimer);
-        introProgressTimer = null;
-      }
-    }, 45);
-
-    introTimers.push(window.setTimeout(() => {
-      finishIntro({ focusStage: false });
-    }, 3950));
-  }
-
-  function finishIntro(options = {}) {
-    if (!introRunning) return;
-
-    introRunning = false;
-    clearIntroTimers();
-    introBar.style.width = '100%';
-    introEl.classList.add('is-leaving');
-    introEl.setAttribute('aria-hidden', 'true');
-
-    document.body.classList.remove('is-intro');
-    document.body.classList.add('is-ready');
-
-    stageEl.removeAttribute('inert');
-    stageEl.removeAttribute('aria-hidden');
-    topbarEl.removeAttribute('inert');
-    topbarEl.removeAttribute('aria-hidden');
-    scene.paused = document.hidden;
-
-    // Speed up the star condensation if the user skipped the overture.
-    if (options.instant) scene.skipReveal();
-
-    window.setTimeout(() => {
-      if (document.body.classList.contains('is-ready')) {
-        introEl.style.visibility = 'hidden';
-      }
-    }, 1000);
-
-    if (options.focusStage) {
-      window.setTimeout(() => {
-        const firstPlanet = planetElements[0];
-        if (firstPlanet) firstPlanet.focus({ preventScroll: true });
-      }, REDUCED_MOTION ? 20 : 450);
-    }
-  }
-
-  skipBtn.addEventListener('click', () => {
-    scene.skipReveal();
-    finishIntro({ instant: true, focusStage: true });
-  });
-
-  replayBtn.addEventListener('click', () => {
-    if (eraOpen) closeEra();
-    stopPlayback();
-    scene.resetReveal();
-    introEl.style.visibility = 'visible';
-    startIntro();
+    closeEra();
   });
 
   document.addEventListener('visibilitychange', () => {
@@ -1469,7 +1305,7 @@
      ---------------------------------------------------------- */
 
   const canvas = $('#galaxyCanvas');
-  const scene = new Starfield(canvas, 'art', getGeometry);
+  const scene = new Starfield(canvas, 'art');
 
   createPlanetElements();
   layoutScene();
@@ -1498,14 +1334,8 @@
     reduceMotion: REDUCED_MOTION
   });
 
-  if (REDUCED_MOTION) {
-    document.body.classList.remove('is-intro');
-    document.body.classList.add('is-ready');
-    introEl.classList.add('is-leaving');
-    introEl.setAttribute('aria-hidden', 'true');
-    introEl.style.visibility = 'hidden';
-    scene.reveal = 1;
-  } else {
-    startIntro();
-  }
+  scene.arrivals(()=>{
+    if(eraOpen)closeEra();
+    stopPlayback();
+  });
 })();
