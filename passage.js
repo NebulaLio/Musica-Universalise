@@ -271,6 +271,7 @@
     const studio=id==='studio';
     const outbound=to<1;
     if(outbound || from>0) layer.classList.add('cross-page');
+    if(from>0&&!outbound)layer.classList.add('arriving');
     const haze=document.createElement('canvas'),blur=haze.getContext('2d');
     const skippable=!!finish;
     parent.append(layer);

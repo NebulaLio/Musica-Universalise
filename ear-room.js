@@ -182,7 +182,8 @@ import {BeatPractice} from './3d-build/src/lib/beat-practice.js';
       });
       document.addEventListener('keydown',e=>{
         if(!['KeyA','KeyB','KeyL'].includes(e.code)||e.defaultPrevented||e.repeat||e.isComposing||e.altKey||e.ctrlKey||e.metaKey)return;
-        if(atlas.el.open||this.el.closest('[aria-hidden=true],[inert]')||document.querySelector('dialog[open],.passage'))return;
+        // The incoming star map is already usable during the last stretch of flight.
+        if(atlas.el.open||this.el.closest('[aria-hidden=true],[inert]')||document.querySelector('dialog[open],.passage:not(.arriving)'))return;
         if(!document.body.matches('.is-ready:not(.is-world,.is-pop-world,.is-media-world,.is-detail)'))return;
         if(e.target.closest?.('input,textarea,[contenteditable]'))return;
         e.preventDefault();

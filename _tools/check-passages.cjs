@@ -50,6 +50,16 @@ const base = process.argv[2] || 'http://127.0.0.1:8099/';
       const frames=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('flightFrames')));
       assert(frames.length>2 && frames.every(Boolean),id+' showed the nexus during handoff');
       await page.waitForSelector('.passage[data-route="'+id+'"]',{state:'attached'});
+      if(id==='popular'){
+        // Do not lose the first musical input while the inbound veil fades.
+        await page.locator('.planet').nth(1).focus();
+        await page.keyboard.press('b');
+        await page.waitForFunction(()=>{
+          const {lesson,transport}=PopCosmos.atlas.preview;
+          return lesson.id==='jazz'&&transport?.playing&&transport.take.value===lesson.control.b;
+        });
+        await page.keyboard.press('l');
+      }
       await page.waitForSelector('.passage',{state:'detached'});
       await page.goBack();
       assert.equal(await page.locator('.is-warping,.in-passage').count(),0);
